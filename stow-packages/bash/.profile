@@ -60,7 +60,6 @@ p() {
 
 source ~/.bash_aliases
 
-test -e "${HOME}/.iterm2_shell_integration.bash" && source "${HOME}/.iterm2_shell_integration.bash"
 
 # gnupg doesn't seem to work on OS X without this
 export GPG_TTY=$(tty)

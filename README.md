@@ -31,10 +31,10 @@ Restart your terminal for the change to take effect.
 From within this repo's directory, run the following command to create the symlinks:
 
 ```bash
-stow -d stow-packages -t ~ ag bash claude ghostty git gnupg iterm2 mise nvim ssh tmux workmux
+stow -d stow-packages -t ~ ag bash claude ghostty git gnupg mise nvim ssh tmux workmux
 ```
 
-Then, iTerm and iStat Menus require additional configuration:
+Then, iStat Menus requires additional configuration:
 
 ```bash
 for plist in *.plist
@@ -43,8 +43,6 @@ do
   defaults write $plist LoadPrefsFromCustomFolder -bool true
 done
 ```
-
-**Note:** After installation, restart iTerm2 completely. If the Inconsolata Nerd Font doesn't appear correctly, go to iTerm2 → Settings → Profiles → Text and manually re-select "InconsolataNF-Regular" as the font to refresh the font cache.
 
 To stow individual packages, run:
 
