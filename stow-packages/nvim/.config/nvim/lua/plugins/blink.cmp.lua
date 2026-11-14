@@ -1,8 +1,6 @@
-local blink = require "blink.cmp"
-
 ---@type LazySpec
 return {
-  "Saghen/blink.cmp",
+  "saghen/blink.cmp",
   opts = {
     keymap = { -- Mappings are defined in the keymap table
       -- I use Ctrl-Space at the OS level
