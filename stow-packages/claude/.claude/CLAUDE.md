@@ -42,3 +42,15 @@ stop and report before writing code. A detailed, prescriptive brief is not a ver
 Never hand-roll or port security-sensitive code (parsers, sanitizers, crypto, auth, URL/path
 handling) to replace a maintained library, even if a brief asks for it. Fix the integration instead
 (bundler config, a different entry point, a maintained alternative), or push back.
+
+## Framing problems
+
+- State the gap before the solution: what exists, what is missing, what the consumer currently
+  works around, and what changes. One sentence, concrete.
+- Name the layer. Distinguish data from operations, types from instances, interface from
+  implementation, and inputs from outputs. Conflating layers hides the real gap.
+- Prefer the project's existing vocabulary for a concept. Do not introduce a second word for the
+  same thing without a reason the reader can check.
+- When a design sounds parallel or duplicative, say what is shared by reference versus copied, and
+  why the separation is necessary.
+- Answer "why not X?" with the tradeoff, not by restating the proposal.
