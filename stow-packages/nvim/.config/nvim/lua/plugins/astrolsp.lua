@@ -30,13 +30,17 @@ return {
     },
     -- enable servers not automatically set up by mason-lspconfig
     servers = {
-      "oxlint", -- only activates in projects with .oxlintrc.json (via lspconfig root_dir)
+      "oxlint", -- only activates in projects with .oxlintrc.json (see workspace_required below)
     },
     -- customize language server configuration passed to `vim.lsp.config`
     -- client specific configuration can also go in `lsp/` in your configuration root (see `:h lsp-config`)
     ---@diagnostic disable: missing-fields
     config = {
       -- ["*"] = { capabilities = {} }, -- modify default LSP client settings such as capabilities
+      -- vim.lsp.enable starts servers without a root in single-file mode; these only make sense in their projects.
+      angularls = { workspace_required = true },
+      oxfmt = { workspace_required = true },
+      oxlint = { workspace_required = true },
     },
     -- customize how language servers are attached
     handlers = {
