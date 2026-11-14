@@ -24,15 +24,24 @@
   gpgsign = true
 [alias]
   co = checkout
+  # Opt-in rather than default: difft and diffnav sometimes fail to render.
+  # difft output isn't a unified diff, so it can't be piped into diffnav.
+  dft = -c diff.external=difft diff
+  dlog = -c diff.external=difft log -p --ext-diff
+  dshow = -c diff.external=difft show --ext-diff
+  dnav = -c pager.diff=diffnav diff
+  dnavshow = -c pager.show=diffnav show
 [merge]
   tool = nvim
 [mergetool "nvim"]
   cmd = nvim -f -c \"Gdiffsplit!\" \"$MERGED\"
-# [diff]
-#   external = difft
-# [pager]
-# 	diff = diffnav
 [init]
 	defaultBranch = main
 [url "git@github.com:"]
   insteadOf = https://github.com/
+[difftool "omnidiff"]
+	cmd = /Users/serhalp/.local/share/mise/installs/github-ivankovic-omnidiff/0.5.0/omnidiff -- \"$LOCAL\" \"$REMOTE\"
+[diff]
+	tool = omnidiff
+[difftool]
+	prompt = false

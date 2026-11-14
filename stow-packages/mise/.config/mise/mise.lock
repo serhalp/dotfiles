@@ -48,6 +48,17 @@ checksum = "sha256:d75802c4456f00c290797b10ee3a07ac1c3f7ca6eeb33e89a9ba5f0e7bbe5
 url = "https://github.com/superfly/flyctl/releases/download/v0.5.5/flyctl_0.5.5_macOS_arm64.tar.gz"
 url_api = "https://api.github.com/repos/superfly/flyctl/releases/assets/714492258"
 
+[[tools."github:ivankovic/omnidiff"]]
+version = "0.5.0"
+backend = "github:ivankovic/omnidiff"
+specifiers = ["0"]
+
+[tools."github:ivankovic/omnidiff"."platforms.macos-arm64"]
+checksum = "sha256:6e5a9e933d1f56f3112d1938af5418fe68a55eb528669577b43470800d9271ad"
+url = "https://github.com/ivankovic/omnidiff/releases/download/v0.5.0/omnidiff-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/ivankovic/omnidiff/releases/assets/743101509"
+provenance = "github-attestations"
+
 [[tools.go]]
 version = "1.26.3"
 backend = "core:go"
@@ -88,13 +99,13 @@ specifiers = ["0.11.7"]
 url = "https://github.com/neovim/neovim/releases/download/v0.11.7/nvim-macos-arm64.tar.gz"
 
 [[tools.node]]
-version = "24.22.0"
+version = "26.13.0"
 backend = "core:node"
-specifiers = ["24.22.0"]
+specifiers = ["26.13.0"]
 
 [tools.node."platforms.macos-arm64"]
-checksum = "sha256:6a9724d9b50a5f22b4816cded441b5a8d9ddae546191a5e5b7efa5a5e2ee26d5"
-url = "https://nodejs.org/dist/v24.22.0/node-v24.22.0-darwin-arm64.tar.gz"
+checksum = "sha256:d38bd5e5a2ddce6bbb5ce45e46e208337da4d51fffe611e567fd32073d6439f6"
+url = "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz"
 
 [[tools.npm]]
 version = "10.9.9"

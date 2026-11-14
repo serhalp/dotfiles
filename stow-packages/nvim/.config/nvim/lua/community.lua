@@ -7,6 +7,5 @@ return {
   "AstroNvim/astrocommunity",
   { import = "astrocommunity.completion.copilot-lua" },
   { import = "astrocommunity.colorscheme.neosolarized-nvim" },
-  { import = "astrocommunity.git.codediff-nvim" },
   { import = "astrocommunity.editing-support.conform-nvim" },
 }
