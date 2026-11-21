@@ -15,6 +15,7 @@ return {
         -- FIXME(serhalp) Configure conditional loading for Deno files
         -- "deno",
         "eslint-lsp",
+        "gh-actions-language-server",
         "oxfmt",
         "oxlint",
         "html-lsp",
@@ -32,7 +33,10 @@ return {
         "svelte-language-server",
         "tailwindcss-language-server",
         "typescript-language-server",
+        "unocss-language-server",
         "vim-language-server",
+        "vue-language-server",
+        "yaml-language-server",
       },
     },
   },

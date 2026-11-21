@@ -31,6 +31,7 @@ return {
     -- enable servers not automatically set up by mason-lspconfig
     servers = {
       "oxlint", -- only activates in projects with .oxlintrc.json (see workspace_required below)
+      "zizmor", -- from brew, not mason; lspconfig only attaches to GitHub workflow/action files
     },
     -- customize language server configuration passed to `vim.lsp.config`
     -- client specific configuration can also go in `lsp/` in your configuration root (see `:h lsp-config`)
