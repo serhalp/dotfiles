@@ -23,6 +23,7 @@ return {
         "lua-language-server",
         "marksman",
         "mdx-analyzer",
+        "mmdc",
         "prettier",
         "python-lsp-server",
         -- TODO(serhalp) Use this instead of `marksman`?

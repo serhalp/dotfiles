@@ -42,6 +42,11 @@ return {
     },
   },
   {
+    "folke/snacks.nvim",
+    -- AstroNvim disables inline doc images; enable them to render mermaid (via mason's mmdc) and images in markdown.
+    opts = { image = { doc = { enabled = true } } },
+  },
+  {
     "OXY2DEV/markview.nvim",
     lazy = false,
     dependencies = { "saghen/blink.cmp" },
