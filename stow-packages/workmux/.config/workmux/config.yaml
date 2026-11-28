@@ -2,6 +2,9 @@ nerdfont: true
 
 agent: opencode
 
+# Leave tmux window formats alone; agent status lives in the sidebar.
+status_format: false
+
 # sandbox:
 #   enabled: true
 
@@ -12,3 +15,20 @@ panes:
   - command: nvim
     name: nvim
     split: horizontal
+  # Closes itself on success; on failure it stays open with the error.
+  - command: ~/.config/workmux/install-deps.sh && exit
+    name: deps
+    split: vertical
+    size: 10
+
+sidebar:
+  templates:
+    tiles:
+      # {jump_key}: the Alt+1..9 label for the first nine agents (bound in tmux.conf).
+      - "{jump_key} {primary} {pane_suffix} {fill} {elapsed}"
+      - "{secondary} {fill} {git_stats}"
+      - "{pane_title} {fill} {pr_number} {pr_checks}"
+    grouped:
+      tiles:
+        - "{jump_key} {primary} {pane_suffix} {fill} {pr_number} {pr_checks} {elapsed}"
+        - "{pane_title} {fill} {git_stats}"
