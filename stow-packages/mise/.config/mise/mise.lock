@@ -48,6 +48,19 @@ checksum = "sha256:d75802c4456f00c290797b10ee3a07ac1c3f7ca6eeb33e89a9ba5f0e7bbe5
 url = "https://github.com/superfly/flyctl/releases/download/v0.5.5/flyctl_0.5.5_macOS_arm64.tar.gz"
 url_api = "https://api.github.com/repos/superfly/flyctl/releases/assets/714492258"
 
+[[tools.fzf]]
+version = "0.75.0"
+backend = "aqua:junegunn/fzf"
+specifiers = [
+    "0",
+    "latest",
+]
+
+[tools.fzf."platforms.macos-arm64"]
+checksum = "sha256:1e76698eb481436e42119bea6aa6e2bd9552ff090789d769c286e3c3a4e0ded6"
+url = "https://github.com/junegunn/fzf/releases/download/v0.75.0/fzf-0.75.0-darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/junegunn/fzf/releases/assets/720590797"
+
 [[tools."github:ivankovic/omnidiff"]]
 version = "0.5.0"
 backend = "github:ivankovic/omnidiff"
