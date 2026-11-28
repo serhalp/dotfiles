@@ -12,7 +12,14 @@ __git_complete g __git_main
 alias ag="ag --hidden"
 alias agnt="ag --ignore='*test*' --ignore='*unit*' --ignore='*spec*' --ignore='*e2e*' --ignore='*factory*'"
 
-alias pr="gh pr create --draft"
+# Open the current branch's PR if there is one (any state), otherwise create a draft.
+function pr() {
+  if gh pr view --json number >/dev/null 2>&1; then
+    gh pr view --web
+  else
+    gh pr create --draft "$@"
+  fi
+}
 
 alias yesand="(test \$? -eq 0) &&"
 
