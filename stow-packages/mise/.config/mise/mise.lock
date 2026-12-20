@@ -121,12 +121,17 @@ checksum = "sha256:d38bd5e5a2ddce6bbb5ce45e46e208337da4d51fffe611e567fd32073d643
 url = "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz"
 
 [[tools.npm]]
-version = "10.9.9"
+version = "10.9.11"
 backend = "aqua:npm/cli"
 specifiers = ["10"]
 
+[tools.npm."platforms.linux-x64"]
+checksum = "sha256:3ffefbb855a4fe1789b2bb94b529a3e8cd2f16b2a8b87cdef4c0a3c2085983ff"
+url = "https://registry.npmjs.org/npm/-/npm-10.9.11.tgz"
+
 [tools.npm."platforms.macos-arm64"]
-url = "https://registry.npmjs.org/npm/-/npm-10.9.9.tgz"
+checksum = "sha256:3ffefbb855a4fe1789b2bb94b529a3e8cd2f16b2a8b87cdef4c0a3c2085983ff"
+url = "https://registry.npmjs.org/npm/-/npm-10.9.11.tgz"
 
 [[tools.pnpm]]
 version = "12.15.0"
