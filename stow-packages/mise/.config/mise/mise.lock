@@ -150,9 +150,9 @@ url = "https://github.com/astral-sh/python-build-standalone/releases/download/20
 provenance = "github-attestations"
 
 [[tools.ruby]]
-version = "3.2.3"
+version = "3.2.11"
 backend = "core:ruby"
-specifiers = ["3.2.3"]
+specifiers = ["3.2.11"]
 
 [tools.ruby.options]
 compile = "false"
@@ -160,9 +160,15 @@ precompiled_url = "jdx/ruby"
 ruby_build_repo = "https://github.com/rbenv/ruby-build.git"
 ruby_install = "false"
 
+[tools.ruby."platforms.linux-x64"]
+checksum = "sha256:a68c12e52486a81d4e2bd9ca412be902849f312a2591f224480751d3d8c5de7b"
+url = "https://github.com/jdx/ruby/releases/download/3.2.11-7/ruby-3.2.11.x86_64_linux.tar.gz"
+provenance = "github-attestations"
+
 [tools.ruby."platforms.macos-arm64"]
-checksum = "sha256:af7f1757d9ddb630345988139211f1fd570ff5ba830def1cc7c468ae9b65c9ba"
-url = "https://cache.ruby-lang.org/pub/ruby/3.2/ruby-3.2.3.tar.gz"
+checksum = "sha256:a9cba3b6ac5478e0505ffc0756d0f82282829e31506846975e3380588b7baab2"
+url = "https://github.com/jdx/ruby/releases/download/3.2.11-7/ruby-3.2.11.macos.tar.gz"
+provenance = "github-attestations"
 
 [[tools.rust]]
 version = "1.92.0"
