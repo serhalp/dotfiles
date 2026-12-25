@@ -165,7 +165,7 @@ checksum = "sha256:af7f1757d9ddb630345988139211f1fd570ff5ba830def1cc7c468ae9b65c
 url = "https://cache.ruby-lang.org/pub/ruby/3.2/ruby-3.2.3.tar.gz"
 
 [[tools.rust]]
-version = "1.92.0"
+version = "1.101.0"
 backend = "core:rust"
 specifiers = ["1"]
 
