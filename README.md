@@ -31,8 +31,8 @@ Restart your terminal for the change to take effect.
 From within this repo's directory, run the following command to create the symlinks:
 
 ```bash
-mkdir -p ~/.config/opencode # so stow links files into it rather than the directory
-stow -d stow-packages -t ~ ag bash claude ghostty git gnupg mise nvim opencode ssh tmux workmux
+mkdir -p ~/.config/{opencode,rex} # so stow links files into them rather than the directories
+stow -d stow-packages -t ~ ag bash claude ghostty git gnupg mise nvim opencode rex ssh tmux workmux
 ```
 
 iStat Menus requires additional configuration:
