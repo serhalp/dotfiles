@@ -8,8 +8,6 @@
 [user]
   name = Philippe Serhal
   email = philippe.serhal@gmail.com
-[credential]
-  helper = osxkeychain
 [log]
   decorate = auto
   abbrevCommit = true
@@ -21,7 +19,6 @@
   branch = true
 [commit]
   verbose = true
-  gpgsign = true
 [alias]
   co = checkout
   # Opt-in rather than default: difft and diffnav sometimes fail to render.
@@ -37,11 +34,12 @@
   cmd = nvim -f -c \"Gdiffsplit!\" \"$MERGED\"
 [init]
 	defaultBranch = main
-[url "git@github.com:"]
-  insteadOf = https://github.com/
 [difftool "omnidiff"]
 	cmd = $HOME/.local/share/mise/shims/omnidiff -- \"$LOCAL\" \"$REMOTE\"
 [diff]
 	tool = omnidiff
 [difftool]
 	prompt = false
+# Untracked: signing, credentials and anything else specific to one machine. Last, so it wins.
+[include]
+  path = ~/.gitconfig.local

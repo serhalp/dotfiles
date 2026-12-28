@@ -35,7 +35,7 @@ mkdir -p ~/.config/opencode # so stow links files into it rather than the direct
 stow -d stow-packages -t ~ ag bash claude ghostty git gnupg mise nvim opencode ssh tmux workmux
 ```
 
-Then, iStat Menus requires additional configuration:
+iStat Menus requires additional configuration:
 
 ```bash
 for plist in *.plist
@@ -43,6 +43,17 @@ do
   defaults write $plist PrefsCustomFolder -string "$(pwd)"
   defaults write $plist LoadPrefsFromCustomFolder -bool true
 done
+```
+
+Then, create `~/.gitconfig.local` with the settings that differ per machine. On a Mac:
+
+```ini
+[credential]
+  helper = osxkeychain
+[commit]
+  gpgsign = true
+[url "git@github.com:"]
+  insteadOf = https://github.com/
 ```
 
 To stow individual packages, run:
