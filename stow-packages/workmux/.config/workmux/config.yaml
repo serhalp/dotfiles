@@ -24,7 +24,7 @@ panes:
     name: nvim
     split: horizontal
   # Closes itself on success; on failure it stays open with the error.
-  - command: ~/.config/workmux/install-deps.sh && exit
+  - command: ~/.local/bin/install-deps.sh && exit
     name: deps
     split: vertical
     size: 10
