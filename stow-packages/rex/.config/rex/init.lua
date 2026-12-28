@@ -122,3 +122,34 @@ rex.action{
   end,
 }
 rex.bind("ctrl+b>n", "open_worktree")
+
+rex.bind("ctrl+b>b", "client.sidebar.toggle")
+
+-- `rex.set` doesn't cover app settings yet (as of 1.0.2), so run this from the palette after changing it.
+rex.action{
+  name  = "apply_settings",
+  title = "Apply My Settings",
+  run   = function()
+    local function set(name, args)
+      if type(args) ~= "table" then args = { value = args } end
+      rex.client.queue("client.setting." .. name, args)
+    end
+
+    set("interface.toolbar.layout", "left")
+    set("interface.appearance.scheme", "dark")
+    set("themes.dark.palette", "merino-dark")
+    set("themes.light.palette", "merino-light")
+
+    set("terminal.typography.font", "Inconsolata Nerd Font Mono")
+    set("terminal.typography.size", 18)
+    set("terminal.cursor.style", "bar")
+    set("terminal.colors.bold_bright", "off")
+    set("terminal.selection.copy_on_select", true)
+
+    set("notifications.activity.status_working", { notifications = false, dock_badge = false, sound = false })
+    set("notifications.activity.status_blocked", { notifications = true, dock_badge = true, sound = true })
+    set("notifications.activity.status_done", { notifications = true, dock_badge = true, sound = true })
+
+    rex.client.queue("client.sidebar.activity.by_priority")
+  end,
+}

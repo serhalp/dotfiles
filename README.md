@@ -56,6 +56,9 @@ Then, create `~/.gitconfig.local` with the settings that differ per machine. On 
   insteadOf = https://github.com/
 ```
 
+In Rex, run _Apply My Settings_ from the command palette (`shift+cmd+p`), and set Settings > Terminal > Permissions >
+_Clipboard read access_ to _Ask_: no action covers that one, and otherwise programs on remote hosts can read the clipboard.
+
 For a Linux dev VM, see [below](#linux-dev-vm).
 
 To stow individual packages, run:
