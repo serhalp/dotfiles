@@ -1,5 +1,6 @@
 [tools]
 bun = "1"
+codex = "latest"
 colima = "0"
 deno = "2"
 docker-cli = "29"
@@ -8,6 +9,7 @@ fzf = "0"
 "github:ivankovic/omnidiff" = "0"
 go = "1"
 golangci-lint = "2"
+hunk = "latest"
 lima = "2"
 neovim = "0.11.7"
 node = "24.22.0"
@@ -18,6 +20,7 @@ ruby = "3.2.3"
 rust = "1"
 tmux = "3"
 workmux = "0"
+worktrunk = "0.85"
 
 [settings]
 idiomatic_version_file_enable_tools = ["node", "ruby", "python", "go", "rust"]
