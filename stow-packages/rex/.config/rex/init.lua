@@ -100,7 +100,8 @@ rex.action{
           confirm     = "Open",
         }
         if branch == nil then return end
-        if branch:match("^%s*$") then branch = "^" end
+        -- Nothing, or only an agent, means the default branch.
+        if branch:match("^%s*$") or agents[branch:match("^%s*(%S+)%s*$")] then branch = "^ " .. branch end
         target = repo .. " " .. branch
       end
     end

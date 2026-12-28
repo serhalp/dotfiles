@@ -62,16 +62,18 @@ fi
 
 repo=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
 label="$repo · ${branch:-$name}"
+# Quitting the agent or nvim leaves a shell, rather than Rex's dead "exited" pane.
+then_shell=(bash -c '"$1"; exec bash' --)
 cmd=()
-[[ $agent == shell ]] || cmd=(-- "$agent")
-id=$(rex session new "$label" --cwd "$path" --window "$agent" --keep-open --json "${cmd[@]}" | jq -er .session_id)
+[[ $agent == shell ]] || cmd=(-- "${then_shell[@]}" "$agent")
+id=$(rex session new "$label" --cwd "$path" --window "$agent" --json "${cmd[@]}" | jq -er .session_id)
 printf %s "$id" >"$record"
 
 # Same panes as workmux: the agent, nvim to its right, and the install below nvim.
 split=(rex split --session "$id" --focus=false --cwd "$path" --json)
 below=()
 if [[ -z $pr && $agent != shell ]]; then
-  nvim=$("${split[@]}" --split=right --keep-open -- nvim | jq -er '.block_id // .block_ids[0]')
+  nvim=$("${split[@]}" --split=right -- "${then_shell[@]}" nvim | jq -er '.block_id // .block_ids[0]')
   below=(--block "$nvim")
 fi
 # Closes itself on success; on failure it stays open with the error.
