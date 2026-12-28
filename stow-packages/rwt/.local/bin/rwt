@@ -4,13 +4,32 @@
 # anything on this VM send keys to the Mac app, local terminals included.
 set -euo pipefail
 
-usage() { echo "usage: rwt <branch | pr:N> [claude|opencode|codex|agy|shell]" >&2; exit 2; }
+usage() { echo "usage: rwt [--json] [repo] <branch | pr:N | ^> [claude|opencode|codex|agy|shell]" >&2; exit 2; }
 
-[[ $# -ge 1 && $# -le 2 && $1 != -* ]] || usage
-name=$1 agent=${2:-${RWT_AGENT:-opencode}} pr=
+json=
+if [[ ${1:-} == --json ]]; then json=1; shift; fi
+[[ $# -ge 1 && $# -le 3 && $1 != -* ]] || usage
+
+# `rwt a b` is a repo and a branch, unless b is an agent.
+if [[ $# -eq 3 || ($# -eq 2 && ! $2 =~ ^(claude|opencode|codex|agy|shell)$) ]]; then
+  [[ $1 != */* && -e ~/Projects/$1/.git ]] || { echo "rwt: no repo at ~/Projects/$1; clone it there first" >&2; exit 1; }
+  cd ~/Projects/"$1"
+  shift
+fi
+
+done_() { # message, session id
+  if [[ -n $json ]]; then jq -cn --arg id "$2" '{session_id: $id}'; else echo "$1 (cmd+k to switch)"; fi
+}
+
+name=$1 agent=${2:-${RWT_AGENT:-claude}} pr=
 if [[ $name =~ ^pr:([0-9]+)$ ]]; then
   # A PR can be a stranger's code: no agent unless asked for, and no install scripts (below).
   pr=${BASH_REMATCH[1]} name=pr-$pr agent=${2:-shell}
+fi
+# Worktrunk's shorthand for the default branch.
+if [[ $name == ^ ]]; then
+  name=$(git symbolic-ref --short refs/remotes/origin/HEAD)
+  name=${name#origin/}
 fi
 case $agent in claude | opencode | codex | agy | shell) ;; *) usage ;; esac
 
@@ -36,7 +55,7 @@ record=$state/$(printf %s "$path" | sha256sum | cut -d' ' -f1)
 if [[ -f $record ]]; then
   id=$(<"$record")
   if label=$(rex session ls --json | jq -er --arg id "$id" '.sessions[] | select(.session_id == $id) | .label'); then
-    echo "Already open: $label (cmd+k to switch)"
+    done_ "Already open: $label" "$id"
     exit 0
   fi
 fi
@@ -48,11 +67,16 @@ cmd=()
 id=$(rex session new "$label" --cwd "$path" --window "$agent" --keep-open --json "${cmd[@]}" | jq -er .session_id)
 printf %s "$id" >"$record"
 
+# Same panes as workmux: the agent, nvim to its right, and the install below nvim.
+split=(rex split --session "$id" --focus=false --cwd "$path" --json)
+below=()
+if [[ -z $pr && $agent != shell ]]; then
+  nvim=$("${split[@]}" --split=right --keep-open -- nvim | jq -er '.block_id // .block_ids[0]')
+  below=(--block "$nvim")
+fi
 # Closes itself on success; on failure it stays open with the error.
 if [[ -z $pr && $(jq -r .action <<<"$result") == created && -f $path/package.json ]]; then
-  rex split --session "$id" --split=below --ratio 20 --focus=false --cwd "$path" \
-    -- bash -c 'install-deps.sh || exec bash' >/dev/null
+  "${split[@]}" "${below[@]}" --split=below --ratio 20 -- bash -c 'install-deps.sh || exec bash' >/dev/null
 fi
 
-echo "Opened: $label (cmd+k to switch)"
-echo "  $path"
+done_ "Opened: $label" "$id"

@@ -114,7 +114,13 @@ An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex 
 2.  **Add the signing key it prints** to [GitHub](https://github.com/settings/ssh/new) as a _Signing Key_. It can't push or
     log in, but it has no passphrase, so anything on the VM can sign with it.
 
-3.  **Connect Rex:** `shift+cmd+p`, _Add Remote Host…_, `ssh://my-vm.exe.xyz`.
+3.  **Connect Rex:** `shift+cmd+p`, _Add Remote Host…_, `ssh://my-vm.exe.xyz`. For `ctrl+b n`, also add a `devbox` host to
+    `~/.ssh/config.local`:
+
+    ```
+    Host devbox
+      HostName my-vm.exe.xyz
+    ```
 
 4.  **Log in to the agents** on the VM: `claude`, `codex login --device-auth`, `opencode auth login`,
     `agy login --no-browser`.
@@ -132,7 +138,8 @@ Then, in a repo on the VM:
 
 | Do | How |
 | --- | --- |
-| Start or reopen a task | `rwt my-branch [claude\|opencode\|codex\|agy\|shell]` |
+| Start or reopen a task in any repo, and switch to it | `ctrl+b n`, pick the repo, then `my-branch [agent]` |
+| The same from a shell, without switching | `rwt [my-repo] my-branch [claude\|opencode\|codex\|agy\|shell]` |
 | Check out a PR | `rwt pr:123` (a shell, without installing dependencies: read it first) |
 | Push and open a PR | `pr` |
 | Switch task | `cmd+k` |
