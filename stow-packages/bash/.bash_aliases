@@ -6,7 +6,13 @@ alias wm="workmux"
 
 # bash-completion@2 loads git's completion lazily on first Tab-press, so
 # force it now to make __git_complete available for the "g" alias below.
-declare -F __git_complete >/dev/null || source "${BREW_PREFIX}/etc/bash_completion.d/git-completion.bash"
+if ! declare -F __git_complete >/dev/null; then
+  if [[ $(uname) == Darwin ]]; then
+    source "${BREW_PREFIX}/etc/bash_completion.d/git-completion.bash"
+  else
+    source /usr/share/bash-completion/completions/git
+  fi
+fi
 __git_complete g __git_main
 
 alias ag="ag --hidden"
@@ -22,8 +28,6 @@ function pr() {
 }
 
 alias yesand="(test \$? -eq 0) &&"
-
-alias claude="/Users/serhalp/.local/bin/claude"
 
 function qq() {
   local prompt="$1"

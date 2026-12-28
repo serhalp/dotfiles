@@ -12,20 +12,34 @@ export EDITOR='nvim'
 # recursive **/* globbing, like zsh
 shopt -s globstar
 
-# homebrew - different setup for Apple Silicon vs. Intel
-if [[ $(uname -m) == 'arm64' ]]; then
-  # add `brew` cli itself to PATH
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-  # add packages to PATH
-  export PATH="/opt/homebrew:$PATH"
+if [[ $(uname) == Darwin ]]; then
+  # homebrew - different setup for Apple Silicon vs. Intel
+  if [[ $(uname -m) == 'arm64' ]]; then
+    # add `brew` cli itself to PATH
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+    # add packages to PATH
+    export PATH="/opt/homebrew:$PATH"
+  else
+    # add `brew` cli itself to PATH
+    eval "$(/usr/local/bin/brew shellenv)"
+    # add packages to PATH
+    export PATH="/usr/local/bin:/usr/local/sbin:$PATH"
+  fi
+  export HOMEBREW_CASK_OPTS="--appdir=/Applications"
+  export BREW_PREFIX=`brew --prefix`
+  export PNPM_HOME="$HOME/Library/pnpm"
+  BASH_COMPLETION="${BREW_PREFIX}/etc/profile.d/bash_completion.sh"
+
+  # Needed for Go development in some Netlify projects
+  export CGO_LDFLAGS="-L${BREW_PREFIX}/opt/openssl/lib -L${BREW_PREFIX}/opt/re2/lib"
+  export OPENSSL_ROOT_DIR="${BREW_PREFIX}/opt/openssl/lib"
 else
-  # add `brew` cli itself to PATH
-  eval "$(/usr/local/bin/brew shellenv)"
-  # add packages to PATH
-  export PATH="/usr/local/bin:/usr/local/sbin:$PATH"
+  # Shims cover non-interactive shells, where `mise activate` never gets a prompt to hook.
+  export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  export PNPM_HOME="$HOME/.local/share/pnpm"
+  BASH_COMPLETION=/usr/share/bash-completion/bash_completion
 fi
-export HOMEBREW_CASK_OPTS="--appdir=/Applications"
-export BREW_PREFIX=`brew --prefix`
 
 eval "$(mise activate bash)"
 
@@ -33,7 +47,6 @@ eval "$(mise activate bash)"
 export PATH="./node_modules/.bin:$PATH"
 
 # pnpm
-export PNPM_HOME="$HOME/Library/pnpm"
 case ":$PATH:" in
   *":$PNPM_HOME/bin:"*) ;;
   *) export PATH="$PNPM_HOME/bin:$PATH" ;;
@@ -45,10 +58,10 @@ export PATH="$HOME/.cargo/bin:$PATH"
 # uv
 export PATH="$HOME/.local/bin:$PATH"
 
-if [ -r "${BREW_PREFIX}/etc/profile.d/bash_completion.sh" ]; then
-  . "${BREW_PREFIX}/etc/profile.d/bash_completion.sh"
+if [ -r "$BASH_COMPLETION" ]; then
+  . "$BASH_COMPLETION"
 else
-  echo "brew bash-completion@2 formula not found - skipping!"
+  echo "bash-completion not found - skipping!"
 fi
 
 # https://starship.rs/
@@ -66,7 +79,4 @@ if [ -f '/Users/serhalp/Downloads/google-cloud-sdk/path.bash.inc' ]; then . '/Us
 # The next line enables shell command completion for gcloud.
 if [ -f '/Users/serhalp/Downloads/google-cloud-sdk/completion.bash.inc' ]; then . '/Users/serhalp/Downloads/google-cloud-sdk/completion.bash.inc'; fi
 
-# Needed for Go development in some Netlify projects
-export CGO_LDFLAGS="-L${BREW_PREFIX}/opt/openssl/lib -L${BREW_PREFIX}/opt/re2/lib"
-export OPENSSL_ROOT_DIR="${BREW_PREFIX}/opt/openssl/lib"
 export GOPRIVATE="github.com/netlify/"
