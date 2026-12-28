@@ -40,7 +40,7 @@
 [url "git@github.com:"]
   insteadOf = https://github.com/
 [difftool "omnidiff"]
-	cmd = /Users/serhalp/.local/share/mise/installs/github-ivankovic-omnidiff/0.5.0/omnidiff -- \"$LOCAL\" \"$REMOTE\"
+	cmd = $HOME/.local/share/mise/shims/omnidiff -- \"$LOCAL\" \"$REMOTE\"
 [diff]
 	tool = omnidiff
 [difftool]
