@@ -54,10 +54,6 @@ fi
 # https://starship.rs/
 eval "$(starship init bash)"
 
-p() {
-  cd ~/Projects/$1
-}
-
 source ~/.bash_aliases
 
 
