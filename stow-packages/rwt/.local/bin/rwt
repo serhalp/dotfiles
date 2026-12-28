@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# rwt: open a Worktrunk worktree as a Rex session on this machine, starting an agent in it.
+# Used instead of the rex-worktrunk plugin, which needs Rex's Remote Control: that setting lets
+# anything on this VM send keys to the Mac app, local terminals included.
+set -euo pipefail
+
+usage() { echo "usage: rwt <branch | pr:N> [claude|opencode|codex|agy|shell]" >&2; exit 2; }
+
+[[ $# -ge 1 && $# -le 2 && $1 != -* ]] || usage
+name=$1 agent=${2:-${RWT_AGENT:-opencode}} pr=
+if [[ $name =~ ^pr:([0-9]+)$ ]]; then
+  # A PR can be a stranger's code: no agent unless asked for, and no install scripts (below).
+  pr=${BASH_REMATCH[1]} name=pr-$pr agent=${2:-shell}
+fi
+case $agent in claude | opencode | codex | agy | shell) ;; *) usage ;; esac
+
+git fetch --quiet --prune origin || echo "rwt: fetch failed; using the refs already here" >&2
+
+# `wt switch pr:N` needs a GitHub login, which this VM doesn't have. Public PR refs don't.
+if [[ -n $pr ]] && ! git show-ref --quiet "refs/heads/$name"; then
+  git fetch --quiet origin "refs/pull/$pr/head:refs/heads/$name"
+fi
+
+args=(switch "$name" --no-cd --format=json)
+if ! git show-ref --quiet "refs/heads/$name" "refs/remotes/origin/$name"; then
+  args+=(--create --base "$(git symbolic-ref --short refs/remotes/origin/HEAD)")
+fi
+result=$(wt "${args[@]}")
+path=$(jq -er .path <<<"$result")
+branch=$(jq -r '.branch // empty' <<<"$result")
+
+# Rex doesn't list a session's directory, so remember which session belongs to which worktree.
+state=${XDG_STATE_HOME:-$HOME/.local/state}/rwt
+mkdir -p "$state"
+record=$state/$(printf %s "$path" | sha256sum | cut -d' ' -f1)
+if [[ -f $record ]]; then
+  id=$(<"$record")
+  if label=$(rex session ls --json | jq -er --arg id "$id" '.sessions[] | select(.session_id == $id) | .label'); then
+    echo "Already open: $label (cmd+k to switch)"
+    exit 0
+  fi
+fi
+
+repo=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
+label="$repo · ${branch:-$name}"
+cmd=()
+[[ $agent == shell ]] || cmd=(-- "$agent")
+id=$(rex session new "$label" --cwd "$path" --window "$agent" --keep-open --json "${cmd[@]}" | jq -er .session_id)
+printf %s "$id" >"$record"
+
+# Closes itself on success; on failure it stays open with the error.
+if [[ -z $pr && $(jq -r .action <<<"$result") == created && -f $path/package.json ]]; then
+  rex split --session "$id" --split=below --ratio 20 --focus=false --cwd "$path" \
+    -- bash -c 'install-deps.sh || exec bash' >/dev/null
+fi
+
+echo "Opened: $label (cmd+k to switch)"
+echo "  $path"

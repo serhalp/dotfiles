@@ -56,6 +56,8 @@ Then, create `~/.gitconfig.local` with the settings that differ per machine. On 
   insteadOf = https://github.com/
 ```
 
+For a Linux dev VM, see [below](#linux-dev-vm).
+
 To stow individual packages, run:
 
 ```bash
@@ -95,3 +97,38 @@ A few things aren't covered by stow, mise, or Homebrew:
     ```bash
     workmux setup
     ```
+
+## Linux dev VM
+
+An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex on the Mac.
+
+1.  **Create it and set it up.** The script is safe to re-run.
+
+    ```bash
+    ssh exe.dev set-region nyc
+    ssh exe.dev new --name=my-vm
+    ssh my-vm.exe.xyz 'git clone https://github.com/serhalp/dotfiles ~/Projects/dotfiles'
+    ssh my-vm.exe.xyz '~/Projects/dotfiles/bootstrap-vm.sh'
+    ```
+
+2.  **Add the signing key it prints** to [GitHub](https://github.com/settings/ssh/new) as a _Signing Key_. It can't push or
+    log in, but it has no passphrase, so anything on the VM can sign with it.
+
+3.  **Connect Rex:** `shift+cmd+p`, _Add Remote Host…_, `ssh://my-vm.exe.xyz`.
+
+4.  **Log in to the agents** on the VM: `claude`, `codex login --device-auth`, `opencode auth login`,
+    `agy login --no-browser`.
+
+Then, in a repo on the VM:
+
+| Do | How |
+| --- | --- |
+| Start or reopen a task | `rwt my-branch [claude\|opencode\|codex\|agy\|shell]` |
+| Check out a PR | `rwt pr:123` (a shell, without installing dependencies: read it first) |
+| Switch task | `cmd+k` |
+| Delete a worktree, keep the branch | `wt remove my-branch` |
+
+Keep Rex's **Remote Control off** (Settings > General). With it on, anything on the VM can send keys to the Mac app, local
+terminals included. That's why `rwt` exists instead of using the rex-worktrunk plugin.
+
+To tear it down, push anything worth keeping, then `ssh exe.dev rm my-vm` and delete its signing key from GitHub.
