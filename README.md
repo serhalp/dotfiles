@@ -119,12 +119,22 @@ An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex 
 4.  **Log in to the agents** on the VM: `claude`, `codex login --device-auth`, `opencode auth login`,
     `agy login --no-browser`.
 
+5.  **Allow pushes, per repo.** Link GitHub at [exe.dev](https://exe.dev/integrations), then:
+
+    ```bash
+    ssh exe.dev integrations add github --name my-repo --repository me/my-repo --step-up-require-passkey --attach vm:my-vm
+    ```
+
+    `git push` and `pr` then fail with a link to approve access with a passkey for a while. Until it expires, anything on the
+    VM can push to that repo.
+
 Then, in a repo on the VM:
 
 | Do | How |
 | --- | --- |
 | Start or reopen a task | `rwt my-branch [claude\|opencode\|codex\|agy\|shell]` |
 | Check out a PR | `rwt pr:123` (a shell, without installing dependencies: read it first) |
+| Push and open a PR | `pr` |
 | Switch task | `cmd+k` |
 | Delete a worktree, keep the branch | `wt remove my-branch` |
 

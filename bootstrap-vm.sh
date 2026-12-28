@@ -41,6 +41,9 @@ if [[ ! -f ~/.gitconfig.local ]]; then
   signingkey = ~/.ssh/git_signing.pub
 [commit]
   gpgsign = true
+# Fetches go straight to GitHub; pushes go through exe.dev, which asks for my passkey.
+[url "https://github.int.exe.xyz/"]
+  pushInsteadOf = https://github.com/
 INI
 fi
 echo "$(git config user.email) namespaces=\"git\" $(cat "$signing_key.pub")" >~/.ssh/allowed_signers
