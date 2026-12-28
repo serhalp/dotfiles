@@ -2,8 +2,16 @@ nerdfont: true
 
 agent: opencode
 
+# The current window's row is only marked by its name in this color (bold); make it loud.
+theme:
+  custom:
+    current_worktree_fg: "#58a3ff" # Selenized bright blue
+
 # Leave tmux window formats alone; agent status lives in the sidebar.
 status_format: false
+
+# Dim and fold agents in the sidebar/dashboard after this long inactive (default: 1h).
+stale_after: 48h
 
 # sandbox:
 #   enabled: true
