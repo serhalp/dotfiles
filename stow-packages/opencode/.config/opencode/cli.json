@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "theme": {
+    "name": "nightowl",
+    "mode": "dark"
+  },
+  "animations": true,
+  "session": {
+    "permissions": "autoaccept",
+    "sidebar": "hide"
+  },
+  "attention": {
+    "notifications": true,
+    "sound": true
+  }
+}
