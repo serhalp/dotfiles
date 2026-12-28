@@ -21,7 +21,7 @@ for f in .profile .gitconfig .claude/CLAUDE.md .claude/settings.json .config/ope
   if [[ -e ~/$f && $(readlink -f ~/"$f") != "$dotfiles"/* ]]; then mv ~/"$f" ~/"$f.orig"; fi
 done
 # Real directories, so stow links files into them and apps don't write into the repo.
-mkdir -p ~/.local/bin ~/.claude ~/.config/{nvim,opencode,worktrunk}
+mkdir -p ~/.local/bin ~/.claude/skills ~/.config/{nvim,opencode,worktrunk}
 stow -d "$dotfiles/stow-packages" -t ~ -R "${packages[@]}"
 
 signing_key=~/.ssh/git_signing

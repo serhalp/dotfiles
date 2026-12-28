@@ -31,7 +31,7 @@ Restart your terminal for the change to take effect.
 From within this repo's directory, run the following command to create the symlinks:
 
 ```bash
-mkdir -p ~/.local/bin ~/.config/{opencode,rex,worktrunk} # so stow links files into them rather than the directories
+mkdir -p ~/.local/bin ~/.claude/skills ~/.config/{opencode,rex,worktrunk} # so stow links files into them rather than the directories
 stow -d stow-packages -t ~ ag bash claude ghostty git gnupg mise nvim opencode rex rwt ssh tmux workmux worktrunk
 ```
 
