@@ -84,5 +84,3 @@ A few things aren't covered by stow, mise, or Homebrew:
     ```bash
     workmux setup
     ```
-
-3.  **OpenCode + workmux:** released workmux doesn't support OpenCode v2 yet ([raine/workmux#290](https://github.com/raine/workmux/issues/290)) — the plugin `workmux setup` installs is a v1 plugin that fails to load. Until [PR #306](https://github.com/raine/workmux/pull/306) ships, install the v2 plugin manually: copy `index.ts`, `tui.ts`, and `status.ts` from the PR's `resources/opencode/v2/workmux-status/` into `~/.config/opencode/plugins/workmux-status/`, and delete any `~/.config/opencode/plugins/workmux-status.ts`. After #306 ships, `workmux setup` handles this automatically. Skip this step on machines that only run Claude Code.
