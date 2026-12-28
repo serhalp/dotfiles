@@ -1,2 +1,5 @@
+# Same layout as workmux.
+worktree-path = "{{ repo_path }}/../{{ repo }}__worktrees/{{ branch | sanitize }}"
+
 [remove]
 delete-branch = false
