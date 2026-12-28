@@ -32,6 +32,11 @@ split-inherit-working-directory = true
 
 macos-option-as-alt = true
 
+# Rows only fill the window when its height is a multiple of the cell height; the default 2pt
+# vertical padding left a ~1-row strip below tmux on the 4K display (2160 = 83 x 26px rows).
+window-padding-y = 0
+window-padding-balance = true
+
 # Dropdown terminal on ctrl+backtick, only while Ghostty is focused (a `global:` prefix
 # would work system-wide but needs Accessibility permission).
 keybind = ctrl+grave_accent=toggle_quick_terminal
