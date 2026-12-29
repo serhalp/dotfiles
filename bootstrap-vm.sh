@@ -24,6 +24,9 @@ done
 mkdir -p ~/.local/bin ~/.claude/skills ~/.config/{nvim,opencode,worktrunk}
 stow -d "$dotfiles/stow-packages" -t ~ -R "${packages[@]}"
 
+# Teach the agents to use Rex.
+rex skill setup --session-naming
+
 signing_key=~/.ssh/git_signing
 if [[ ! -f $signing_key ]]; then
   mkdir -p ~/.ssh && chmod 700 ~/.ssh

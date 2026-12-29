@@ -4,10 +4,21 @@
 # anything on this VM send keys to the Mac app, local terminals included.
 set -euo pipefail
 
-usage() { echo "usage: rwt [--json] [repo] <branch | pr:N | ^> [claude|opencode|codex|agy|shell]" >&2; exit 2; }
+usage() { echo "usage: rwt [--json] [-P <prompt file | ->] [repo] <branch | pr:N | ^> [claude|opencode|codex|agy|shell]" >&2; exit 2; }
 
-json=
-if [[ ${1:-} == --json ]]; then json=1; shift; fi
+json='' prompt=''
+while [[ ${1:-} == -* ]]; do
+  case $1 in
+    --json) json=1 ;;
+    -P)
+      prompt=$(cat -- "${2:?}") # - is stdin
+      [[ $prompt == *[![:space:]]* ]] || { echo "rwt: the prompt is empty" >&2; exit 1; }
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
 [[ $# -ge 1 && $# -le 3 && $1 != -* ]] || usage
 
 # `rwt a b` is a repo and a branch, unless b is an agent.
@@ -31,7 +42,13 @@ if [[ $name == ^ ]]; then
   name=$(git symbolic-ref --short refs/remotes/origin/HEAD)
   name=${name#origin/}
 fi
-case $agent in claude | opencode | codex | agy | shell) ;; *) usage ;; esac
+case $agent in
+  claude | codex) run=("$agent" ${prompt:+"$prompt"}) ;;
+  opencode) run=(opencode ${prompt:+--prompt "$prompt"}) ;;
+  agy) run=(agy ${prompt:+--prompt-interactive "$prompt"}) ;;
+  shell) [[ -z $prompt ]] || { echo "rwt: a prompt needs an agent" >&2; exit 1; } ;;
+  *) usage ;;
+esac
 
 git fetch --quiet --prune origin || echo "rwt: fetch failed; using the refs already here" >&2
 
@@ -55,6 +72,7 @@ record=$state/$(printf %s "$path" | sha256sum | cut -d' ' -f1)
 if [[ -f $record ]]; then
   id=$(<"$record")
   if label=$(rex session ls --json | jq -er --arg id "$id" '.sessions[] | select(.session_id == $id) | .label'); then
+    [[ -z $prompt ]] || { echo "rwt: $label is already open ($id), so the prompt wasn't sent" >&2; exit 1; }
     done_ "Already open: $label" "$id"
     exit 0
   fi
@@ -63,9 +81,9 @@ fi
 repo=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
 label="$repo · ${branch:-$name}"
 # Quitting the agent or nvim leaves a shell, rather than Rex's dead "exited" pane.
-then_shell=(bash -c '"$1"; exec bash' --)
+then_shell=(bash -c '"$@"; exec bash' --)
 cmd=()
-[[ $agent == shell ]] || cmd=(-- "${then_shell[@]}" "$agent")
+[[ $agent == shell ]] || cmd=(-- "${then_shell[@]}" "${run[@]}")
 id=$(rex session new "$label" --cwd "$path" --window "$agent" --json "${cmd[@]}" | jq -er .session_id)
 printf %s "$id" >"$record"
 

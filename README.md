@@ -143,6 +143,7 @@ Then, in a repo on the VM:
 | --- | --- |
 | Start or reopen a task in any repo, and switch to it | `ctrl+b n`, pick the repo, then `my-branch [agent]` |
 | The same from a shell, without switching | `rwt [my-repo] my-branch [claude\|opencode\|codex\|agy\|shell]` |
+| Have Claude start tasks in their own worktrees | `/dispatch fix the flaky test, and separately ...` |
 | Check out a PR | `rwt pr:123` (a shell, without installing dependencies: read it first) |
 | Push and open a PR | `pr` |
 | Switch task | `cmd+k` |
