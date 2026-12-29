@@ -129,6 +129,82 @@ rex.action{
 }
 rex.bind("ctrl+b>n", "open_worktree")
 
+local vm_push_bin = os.getenv("HOME") .. "/.local/bin/vm-push"
+
+local function vm_push(...)
+  local r, err = rex.exec({ vm_push_bin, ... }, { timeout = 120 })
+  if err ~= nil then error(err, 0) end
+  if r.code ~= 0 then error(r.stderr ~= "" and r.stderr or "vm-push failed", 0) end
+  return r.stdout
+end
+
+-- ctrl+b p: push the VM pane's branch as me, from the Mac, and create or open its PR. The question is what keeps a bad commit on
+-- the VM from going out under my name, so nothing is pushed without it.
+rex.action{
+  name  = "push_pr",
+  title = "Push VM Branch and Open PR…",
+  run   = function(ctx)
+    local p = ctx.block_id and rex.block.call("com.superlogical.terminal", "process", { block_id = ctx.block_id })
+    local dir = p and p.foreground and p.foreground.cwd
+    if dir == nil then error("can't tell which folder this pane is in", 0) end
+
+    local info, commits, files, workflows = {}, {}, {}, false
+    for line in vm_push("prepare", dir):gmatch("[^\n]+") do
+      local kind, text, detail = line:match("^(%w+)\t([^\t]*)\t?(.*)$")
+      if kind == "commit" then
+        commits[#commits + 1] = { id = "commit" .. #commits, title = text, detail = detail, icon = "tag" }
+      elseif kind == "file" then
+        files[#files + 1] = { id = "file" .. #files, title = text, detail = detail, icon = "document" }
+        workflows = workflows or text:match("^%.github/") ~= nil
+      elseif kind ~= nil then
+        info[kind] = text
+      end
+    end
+
+    local notes = {}
+    if workflows then notes[#notes + 1] = "CHANGES .github" end
+    if info.dirty ~= "0" then notes[#notes + 1] = info.dirty .. " uncommitted file(s) left out" end
+    local count = #commits .. (#commits == 1 and " commit" or " commits")
+    local items = { {
+      id       = "push",
+      title    = info.state == "same" and "Already pushed: open the PR" or "Push " .. count .. " to " .. info.repo,
+      subtitle = info.branch .. (#notes > 0 and " · " .. table.concat(notes, " · ") or ""),
+      icon     = "branch",
+    } }
+    for _, list in ipairs{ commits, files } do
+      for _, item in ipairs(list) do
+        if #items < 2000 then items[#items + 1] = item end
+      end
+    end
+    local answer = rex.ui.pick{
+      title       = info.repo .. " · " .. info.branch,
+      placeholder = "Return pushes. Esc, or picking a commit or file, cancels.",
+      items       = items,
+    }
+    if answer ~= "push" then return end
+
+    local url = vm_push("push", info.repo, info.branch, info.sha):match("https://github%.com/%S+")
+    if url ~= nil then
+      rex.exec{ "/usr/bin/open", url }
+      return
+    end
+
+    -- No PR yet: gh asks for its details in a session on this Mac, which then closes and returns here.
+    -- rex.call would create it on the VM, the host of the session showing.
+    local r, err = rex.exec{
+      os.getenv("HOME") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current"
+        .. "/Rex Server.app/Contents/MacOS/rex",
+      "session", "new", "PR · " .. info.branch:sub(1, 100), "--json",
+      "--", vm_push_bin, "create", info.repo, info.branch, ctx.session_id,
+    }
+    if err ~= nil then error(err, 0) end
+    local session = r.stdout:match('"session_id":%s*"([^"]+)"')
+    if session == nil then error("pushed, but couldn't open a session for the PR: " .. r.stderr, 0) end
+    rex.exec{ "/usr/bin/open", "rex://session/" .. session }
+  end,
+}
+rex.bind("ctrl+b>p", "push_pr")
+
 rex.bind("ctrl+b>b", "client.sidebar.toggle")
 
 -- `rex.set` doesn't cover app settings yet (as of 1.0.2), so run this from the palette after changing it.

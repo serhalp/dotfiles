@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Pushes a dev VM worktree's branch with this Mac's GitHub login, so the VM needs none. Rex's ctrl+b p runs it.
+# The VM isn't trusted: everything it says is checked, its code is never checked out or run, and hooks are off.
+#   vm-push prepare <folder on the VM>         fetch the branch and describe what would be pushed
+#   vm-push push <owner/repo> <branch> <sha>   push exactly that commit, then print its open PR's URL, if any
+#   vm-push create <owner/repo> <branch> <session>   ask for the PR's details, then swap this Rex session for that one
+set -euo pipefail
+
+export PATH="/opt/homebrew/bin:$PATH" GIT_TERMINAL_PROMPT=0
+unset GH_HOST GH_REPO
+die() { echo "vm-push: $*" >&2; exit 1; }
+
+repo_ok() { [[ $1 =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ && ${1#*/} != . && ${1#*/} != .. ]]; }
+branch_ok() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._/@+-]*$ ]] && git check-ref-format "refs/heads/$1"; }
+use_repo() {
+  github=git@github.com:$1.git
+  export GIT_DIR=$HOME/.cache/vm-push/$1.git
+  [[ -d $GIT_DIR ]] || git init -q --bare "$GIT_DIR"
+  # gh needs the remote to fill in the PR from the commits.
+  git config remote.origin.url "$github"
+}
+g() { git -c core.hooksPath=/dev/null "$@"; }
+
+prepare() {
+  local dir=$1 info repo branch sha dirty head base state=new remote range
+  [[ $dir =~ ^/home/exedev/Projects/[A-Za-z0-9._/@+-]+$ ]] || die "not in a repo on the dev VM: $dir"
+
+  # One shared connection, so Touch ID asks once.
+  tmp=$(mktemp -d /tmp/vm-push.XXXXXX)
+  local ssh=(ssh -o BatchMode=yes -o ControlMaster=auto -o ControlPersist=60 -o "ControlPath=$tmp/s")
+  trap 'ssh -o "ControlPath=$tmp/s" -O exit devbox 2>/dev/null || true; rm -rf "$tmp"' EXIT
+
+  info=$("${ssh[@]}" devbox "cd '$dir' && git remote get-url origin && git symbolic-ref --short HEAD &&
+    git rev-parse HEAD && git status --porcelain | wc -l && git rev-parse --show-toplevel" 2>"$tmp/err") ||
+    die "$(cat "$tmp/err")"
+  { read -r repo; read -r branch; read -r sha; read -r dirty; read -r dir; } <<<"$info"
+  [[ $repo =~ ^(https://github\.com/|git@github\.com:)(.+)$ ]] || die "origin isn't on GitHub: $repo"
+  repo=${BASH_REMATCH[2]%.git}
+  repo_ok "$repo" || die "unexpected repo name: $repo"
+  branch_ok "$branch" || die "unsupported branch name: $branch"
+  [[ $sha =~ ^[0-9a-f]{40}$ && $dirty =~ ^[0-9]+$ ]] || die "unexpected answer from the VM"
+  [[ $dir =~ ^/home/exedev/Projects/[A-Za-z0-9._/@+-]+$ ]] || die "unexpected folder: $dir"
+
+  use_repo "$repo"
+  remote=$(g ls-remote --symref "$github" HEAD "refs/heads/$branch") || die "can't read $repo on GitHub"
+  head=$(sed -n 's|^ref: refs/heads/\(.*\)	HEAD$|\1|p' <<<"$remote")
+  [[ -n $head ]] || die "can't tell the default branch of $repo"
+  [[ $branch != "$head" && $branch != main && $branch != master ]] || die "won't push to $branch"
+  local refs=("+refs/heads/$head:refs/remotes/origin/$head")
+  if [[ $remote == *"	refs/heads/$branch"* ]]; then
+    state=update
+    refs+=("+refs/heads/$branch:refs/remotes/origin/$branch")
+  fi
+  g fetch -q --no-tags "$github" "${refs[@]}"
+  GIT_SSH_COMMAND="${ssh[*]}" g -c fetch.fsckObjects=true fetch -q --no-tags "devbox:$dir" "+refs/heads/$branch:refs/vm/$branch"
+  # An agent may have committed since.
+  sha=$(git rev-parse "refs/vm/$branch")
+
+  base=refs/remotes/origin/$head range=$base..$sha
+  if [[ $state == update ]]; then
+    base=refs/remotes/origin/$branch range=$base..$sha
+    if [[ $(git rev-parse "$base") == "$sha" ]]; then state=same
+    elif ! git merge-base --is-ancestor "$base" "$sha"; then
+      die "$branch was rebased, or GitHub has commits the VM doesn't. This never force-pushes."
+    fi
+  elif [[ -z $(git rev-list -n1 "$range") ]]; then
+    die "$branch has no commits to push"
+  fi
+
+  printf '%s\t%s\n' repo "$repo" branch "$branch" sha "$sha" state "$state" dirty "$dirty"
+  # Control characters could fake what the confirmation shows.
+  git log --format='commit%x09%h %s%x09%an' "$range" | LC_ALL=C tr -d '\000-\010\013-\037\177'
+  git diff --no-ext-diff --no-textconv --no-renames --numstat "$base...$sha" |
+    awk -F'\t' '{ print "file\t" $3 "\t+" $1 " -" $2 }'
+}
+
+push() {
+  local repo=$1 branch=$2 sha=$3
+  repo_ok "$repo" && branch_ok "$branch" && [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
+  [[ $branch != main && $branch != master ]] || die "won't push to $branch"
+  use_repo "$repo"
+  g push -q "$github" "$sha:refs/heads/$branch" >&2
+  git update-ref "refs/heads/$branch" "$sha"
+  git update-ref "refs/remotes/origin/$branch" "$sha"
+  # A fork's PR can have the same branch name.
+  gh pr list -R "$repo" --head "$branch" --state open --json url,isCrossRepository \
+    --jq 'map(select(.isCrossRepository | not))[0].url // empty'
+}
+
+create() {
+  local repo=$1 branch=$2 back=$3 code=0
+  repo_ok "$repo" && branch_ok "$branch" || usage
+  use_repo "$repo"
+  trap : INT # ctrl+c stops gh, but not the cleanup
+  gh pr create --draft -R "$repo" --head "$branch" || code=$?
+  # gh exits with 2 when cancelled.
+  if ((code != 0 && code != 2)); then read -rp "No PR was created. Press Return to close. " || true; fi
+  open "rex://session/$back"
+  # Rex keeps a session after its last program exits.
+  rex session kill "$(rex "do" -e 'print(rex.session_id)')"
+}
+
+usage() { sed -n '4,6s/^#   /usage: /p' "$0" >&2; exit 2; }
+case ${1:-}:$# in
+  prepare:2) prepare "$2" ;;
+  push:4) push "$2" "$3" "$4" ;;
+  create:4) create "${@:2}" ;;
+  *) usage ;;
+esac
