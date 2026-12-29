@@ -29,6 +29,7 @@ rex.bind("ctrl+b>n", "open_worktree")
 | --- | --- |
 | `projects` | The folder on the remote that holds your repos, as an absolute path |
 | `host` | The remote's SSH host. Used when you press the key outside `projects`, such as in a session on your Mac |
+| `agent` | Optional: the agent to start when you don't type one. `claude` unless you change it |
 | `layout` | Optional: a [layout file](#layout) on your Mac |
 
 **On your Mac:** Rex Server 1.1, currently a preview (Settings > Server > Server Version), and SSH access to the remote
@@ -43,7 +44,7 @@ Pick a repo, then type one of these:
 
 | Type | Get |
 | --- | --- |
-| `my-branch` | That branch with Claude. A branch that doesn't exist yet starts from the default branch |
+| `my-branch` | That branch with your default agent. A branch that doesn't exist yet starts from the default branch |
 | `my-branch codex` | The same with another agent: `claude`, `opencode`, `codex`, `pi`, `agy`, or `shell` for none |
 | nothing | The default branch |
 | `pr:123` | A pull request, in a plain shell |

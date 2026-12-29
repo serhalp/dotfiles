@@ -4,6 +4,7 @@
 --   require("remote-worktree").setup{ host = "devbox", projects = "/home/me/Projects", layout = "/path/to/layout.lua" }
 --   rex.bind("ctrl+b>n", "open_worktree")
 --
+-- agent, if set, is the one to start when none is typed, instead of claude.
 -- layout, if set, is a Lua file on this Mac that lays out the panes: see rwt. Without it, there's only the agent.
 -- projects is the absolute path on the remote that holds the repos. host is an SSH host, only used when the focused pane
 -- isn't in there, such as in a session on this Mac.
@@ -16,6 +17,7 @@ local agents = { claude = true, opencode = true, codex = true, pi = true, agy = 
 
 function M.setup(opts)
   assert(opts.projects:match("^/[%w._/-]+$"), "remote-worktree: projects must be an absolute path without spaces")
+  assert(opts.agent == nil or agents[opts.agent], "remote-worktree: unknown agent")
 
   local function read(path)
     local file = assert(io.open(path))
@@ -29,7 +31,8 @@ function M.setup(opts)
     -- A worktree's .git is a file, so ls skips those. It may see a terminal, where it prints columns without -1.
     local command = "cd " .. opts.projects .. " && ls -1d */.git/"
     if args ~= nil then
-      command = "RWT_PROJECTS=" .. opts.projects .. ' bash -c "$rwt" rwt --json ' .. args .. " && " .. command
+      local agent = opts.agent and " RWT_AGENT=" .. opts.agent or ""
+      command = "RWT_PROJECTS=" .. opts.projects .. agent .. ' bash -c "$rwt" rwt --json ' .. args .. " && " .. command
     end
     local layout = opts.layout and read(opts.layout) or ""
 
