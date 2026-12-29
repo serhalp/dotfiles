@@ -169,11 +169,13 @@ rex.action{
     local dir = p and p.foreground and p.foreground.cwd
     if dir == nil then error("can't tell which folder this pane is in", 0) end
 
-    local info, commits, files, workflows = {}, {}, {}, false
+    local info, lost, commits, files, workflows = {}, {}, {}, {}, false
     for line in vm_push("prepare", dir):gmatch("[^\n]+") do
       local kind, text, detail = line:match("^(%w+)\t([^\t]*)\t?(.*)$")
       if kind == "commit" then
         commits[#commits + 1] = { id = "commit" .. #commits, title = text, detail = detail, icon = "tag" }
+      elseif kind == "lost" then
+        lost[#lost + 1] = { id = "lost" .. #lost, title = "DROPS " .. text, detail = detail, icon = "clock" }
       elseif kind == "file" then
         files[#files + 1] = { id = "file" .. #files, title = text, detail = detail, icon = "document" }
         workflows = workflows or text:match("^%.github/") ~= nil
@@ -192,19 +194,27 @@ rex.action{
       subtitle = info.branch .. (#notes > 0 and " · " .. table.concat(notes, " · ") or ""),
       icon     = "branch",
     } }
-    for _, list in ipairs{ commits, files } do
+    if info.old ~= nil then
+      items[1].title = "Force-push " .. count .. " to " .. info.repo
+      table.insert(notes, 1, #lost == 0 and "rebased, drops nothing" or "drops " .. #lost .. " from GitHub")
+      items[1].subtitle = info.branch .. " · " .. table.concat(notes, " · ")
+      -- Return alone shouldn't rewrite history.
+      table.insert(items, 1, { id = "cancel", title = "Cancel", subtitle = "The branch on GitHub has different history" })
+    end
+    for _, list in ipairs{ lost, commits, files } do
       for _, item in ipairs(list) do
         if #items < 2000 then items[#items + 1] = item end
       end
     end
     local answer = rex.ui.pick{
       title       = info.repo .. " · " .. info.branch,
-      placeholder = "Return pushes. Esc, or picking a commit or file, cancels.",
+      placeholder = info.old and "Pick Force-push to replace the branch on GitHub. Anything else cancels."
+        or "Return pushes. Esc, or picking a commit or file, cancels.",
       items       = items,
     }
     if answer ~= "push" then return end
 
-    local url = vm_push("push", info.repo, info.branch, info.sha):match("https://github%.com/%S+")
+    local url = vm_push("push", info.repo, info.branch, info.sha, info.old):match("https://github%.com/%S+")
     if url ~= nil then
       rex.exec{ "/usr/bin/open", url }
       return

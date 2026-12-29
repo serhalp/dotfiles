@@ -2,7 +2,8 @@
 # Pushes a dev VM worktree's branch with this Mac's GitHub login, so the VM needs none. Rex's ctrl+b p runs it.
 # The VM isn't trusted: everything it says is checked, its code is never checked out or run, and hooks are off.
 #   vm-push prepare <folder on the VM>         fetch the branch and describe what would be pushed
-#   vm-push push <owner/repo> <branch> <sha>   push exactly that commit, then print its open PR's URL, if any
+#   vm-push push <owner/repo> <branch> <sha> [old]   push exactly that commit, then print its open PR's URL, if any;
+#                                                    with old, force it if GitHub still has that commit
 #   vm-push create <owner/repo> <branch> <session>   ask for the PR's details, then swap this Rex session for that one
 set -euo pipefail
 
@@ -22,7 +23,7 @@ use_repo() {
 g() { git -c core.hooksPath=/dev/null "$@"; }
 
 prepare() {
-  local dir=$1 info repo branch sha dirty head base state=new remote range
+  local dir=$1 info repo branch sha dirty head base state=new remote range old
   [[ $dir =~ ^/home/exedev/Projects/[A-Za-z0-9._/@+-]+$ ]] || die "not in a repo on the dev VM: $dir"
 
   # One shared connection, so Touch ID asks once.
@@ -58,28 +59,38 @@ prepare() {
 
   base=refs/remotes/origin/$head range=$base..$sha
   if [[ $state == update ]]; then
-    base=refs/remotes/origin/$branch range=$base..$sha
-    if [[ $(git rev-parse "$base") == "$sha" ]]; then state=same
-    elif ! git merge-base --is-ancestor "$base" "$sha"; then
-      die "$branch was rebased, or GitHub has commits the VM doesn't. This never force-pushes."
+    old=$(git rev-parse "refs/remotes/origin/$branch")
+    if [[ $old == "$sha" ]]; then state=same; fi
+    if git merge-base --is-ancestor "$old" "$sha"; then base=$old range=$old..$sha
+    else state=diverged
     fi
   elif [[ -z $(git rev-list -n1 "$range") ]]; then
     die "$branch has no commits to push"
   fi
 
-  printf '%s\t%s\n' repo "$repo" branch "$branch" sha "$sha" state "$state" dirty "$dirty"
   # Control characters could fake what the confirmation shows.
-  git log --format='commit%x09%h %s%x09%an' "$range" | LC_ALL=C tr -d '\000-\010\013-\037\177'
+  clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
+  if [[ $state == diverged ]]; then
+    printf 'old\t%s\n' "$old"
+    # Only what would really go: not commits on the default branch, or ones whose change is also in the new branch.
+    git log --cherry-pick --right-only --no-merges --format='lost%x09%h %s%x09%an' "$sha...$old" "^refs/remotes/origin/$head" | clean
+  fi
+  printf '%s\t%s\n' repo "$repo" branch "$branch" sha "$sha" state "$state" dirty "$dirty"
+  git log --format='commit%x09%h %s%x09%an' "$range" | clean
   git diff --no-ext-diff --no-textconv --no-renames --numstat "$base...$sha" |
     awk -F'\t' '{ print "file\t" $3 "\t+" $1 " -" $2 }'
 }
 
 push() {
-  local repo=$1 branch=$2 sha=$3
+  local repo=$1 branch=$2 sha=$3 old=${4:-} force=()
   repo_ok "$repo" && branch_ok "$branch" && [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
   [[ $branch != main && $branch != master ]] || die "won't push to $branch"
+  if [[ -n $old ]]; then
+    [[ $old =~ ^[0-9a-f]{40}$ ]] || usage
+    force=("--force-with-lease=refs/heads/$branch:$old")
+  fi
   use_repo "$repo"
-  g push -q "$github" "$sha:refs/heads/$branch" >&2
+  g push -q ${force[@]+"${force[@]}"} "$github" "$sha:refs/heads/$branch" >&2
   git update-ref "refs/heads/$branch" "$sha"
   git update-ref "refs/remotes/origin/$branch" "$sha"
   # A fork's PR can have the same branch name.
@@ -100,10 +111,10 @@ create() {
   rex session kill "$(rex "do" -e 'print(rex.session_id)')"
 }
 
-usage() { sed -n '4,6s/^#   /usage: /p' "$0" >&2; exit 2; }
+usage() { sed -n '4,7s/^#   /  /p' "$0" >&2; exit 2; }
 case ${1:-}:$# in
   prepare:2) prepare "$2" ;;
-  push:4) push "$2" "$3" "$4" ;;
+  push:4 | push:5) push "${@:2}" ;;
   create:4) create "${@:2}" ;;
   *) usage ;;
 esac
