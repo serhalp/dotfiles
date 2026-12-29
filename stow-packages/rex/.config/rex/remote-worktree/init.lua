@@ -92,10 +92,10 @@ function M.setup(opts)
       end
       local dir = folder(ctx)
       local repos, current = remote_repos(dir ~= nil), nil
-      -- repo or repo__worktrees/branch
+      -- Worktrunk's default is repo.branch, and workmux's is repo__worktrees/branch. A repo's own name can have a dot.
       local name = (dir or ""):match("^[^/]*"):gsub("__worktrees$", "")
       for _, repo in ipairs(repos) do
-        if repo == name then current = repo end
+        if (name .. "."):sub(1, #repo + 1) == repo .. "." and #repo > #(current or "") then current = repo end
       end
       local target = args.target
       if target == nil then
