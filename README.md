@@ -117,7 +117,7 @@ An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex 
 2.  **Add the signing key it prints** to [GitHub](https://github.com/settings/ssh/new) as a _Signing Key_. It can't push or
     log in, but it has no passphrase, so anything on the VM can sign with it.
 
-3.  **Connect Rex:** `shift+cmd+p`, _Add Remote Host…_, `ssh://my-vm.exe.xyz`. For `ctrl+b n`, also add a `devbox` host to
+3.  **Connect Rex:** `shift+cmd+p`, _Add Remote Host…_, `ssh://my-vm.exe.xyz`. For `ctrl+b n` and `ctrl+b p`, also add a `devbox` host to
     `~/.ssh/config.local`:
 
     ```
@@ -145,8 +145,10 @@ Then, in a repo on the VM:
 | The same from a shell, without switching | `rwt [my-repo] my-branch [claude\|opencode\|codex\|agy\|shell]` |
 | Have Claude start tasks in their own worktrees | `/dispatch fix the flaky test, and separately ...` |
 | Check out a PR | `rwt pr:123` (a shell, without installing dependencies: read it first) |
-| Push and open a PR | `pr` |
+| Push the current pane's branch from the Mac, and create or open its PR | `ctrl+b p` |
+| The same from a shell on the VM, for repos allowed in step 5 | `pr` |
 | Switch task | `cmd+k` |
+| Go back to the last session | `ctrl+b tab` |
 | Delete a worktree, keep the branch | `wt remove my-branch` |
 
 Keep Rex's **Remote Control off** (Settings > General). With it on, anything on the VM can send keys to the Mac app, local
