@@ -5,7 +5,8 @@
 # anything on this VM send keys to the Mac app, local terminals included.
 set -euo pipefail
 
-usage() { echo "usage: rwt [--json] [-P <prompt file | ->] [repo] <branch | pr:N | ^> [claude|opencode|codex|agy|shell]" >&2; exit 2; }
+agents='claude|opencode|codex|pi|agy|shell'
+usage() { echo "usage: rwt [--json] [-P <prompt file | ->] [repo] <branch | pr:N | ^> [$agents]" >&2; exit 2; }
 
 for tool in wt jq rex; do
   command -v $tool >/dev/null || { echo "rwt: $tool isn't installed on $(hostname)" >&2; exit 1; }
@@ -27,7 +28,7 @@ done
 [[ $# -ge 1 && $# -le 3 && $1 != -* ]] || usage
 
 # `rwt a b` is a repo and a branch, unless b is an agent.
-if [[ $# -eq 3 || ($# -eq 2 && ! $2 =~ ^(claude|opencode|codex|agy|shell)$) ]]; then
+if [[ $# -eq 3 || ($# -eq 2 && ! $2 =~ ^($agents)$) ]]; then
   projects=${RWT_PROJECTS:-$HOME/Projects}
   [[ $1 != */* && -e $projects/$1/.git ]] || { echo "rwt: no repo at $projects/$1; clone it there first" >&2; exit 1; }
   cd "$projects/$1"
@@ -50,15 +51,16 @@ if [[ $name == ^ ]]; then
 fi
 case $agent in
   claude | codex) run=("$agent" ${prompt:+"$prompt"}) ;;
+  pi) run=(pi ${prompt:+-- "$prompt"}) ;;
   opencode) run=(opencode ${prompt:+--prompt "$prompt"}) ;;
   agy) run=(agy ${prompt:+--prompt-interactive "$prompt"}) ;;
-  shell) [[ -z $prompt ]] || { echo "rwt: a prompt needs an agent" >&2; exit 1; } ;;
+  shell) run=(); [[ -z $prompt ]] || { echo "rwt: a prompt needs an agent" >&2; exit 1; } ;;
   *) usage ;;
 esac
 
 git fetch --quiet --prune origin || echo "rwt: fetch failed; using the refs already here" >&2
 
-# `wt switch pr:N` needs a GitHub login, which this VM doesn't have. Public PR refs don't.
+# `wt switch pr:N` needs a GitHub login, which the remote may not have. Public PR refs don't.
 if [[ -n $pr ]] && ! git show-ref --quiet "refs/heads/$name"; then
   git fetch --quiet origin "refs/pull/$pr/head:refs/heads/$name"
 fi
@@ -86,23 +88,59 @@ fi
 
 repo=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
 label="$repo · ${branch:-$name}"
-# Quitting the agent or nvim leaves a shell, rather than Rex's dead "exited" pane.
-then_shell=(bash -c '"$@"; exec bash' --)
-cmd=()
-[[ $agent == shell ]] || cmd=(-- "${then_shell[@]}" "${run[@]}")
-id=$(rex session new "$label" --cwd "$path" --window "$agent" --json "${cmd[@]}" | jq -er .session_id)
-printf %s "$id" >"$record"
+# The panes come from a Lua file that returns function(wt) -> rex.layout. In it:
+#   wt.agent          the agent's pane; it gets the focus
+#   wt.pane{ ... }    a pane running a command, or a shell if there's none
+#   wt.task{ ... }    a pane that closes when its command succeeds
+#   wt.path, wt.branch, wt.repo, wt.created
+# Without the file, there's only the agent. A PR never uses it: its panes could run a stranger's code.
+layout=
+if [[ -z $pr ]]; then
+  layout=${RWT_LAYOUT-$(cat ~/.config/rwt/layout.lua 2>/dev/null || true)}
+fi
+spec=$(jq -n --arg layout "$layout" --arg label "$label" --arg tab "$agent" --arg path "$path" --arg branch "$branch" \
+  --arg repo "$repo" --argjson created "$(jq '.action == "created"' <<<"$result")" \
+  '$ARGS.named + {run: $ARGS.positional}' --args -- ${run[@]+"${run[@]}"})
+id=$(rex "do" - --args "$spec" <<'LUA'
+local a = rex.args
 
-# Same panes as workmux: the agent, nvim to its right, and the install below nvim.
-split=(rex split --session "$id" --focus=false --cwd "$path" --json)
-below=()
-if [[ -z $pr && $agent != shell ]]; then
-  nvim=$("${split[@]}" --split=right -- "${then_shell[@]}" nvim | jq -er '.block_id // .block_ids[0]')
-  below=(--block "$nvim")
-fi
-# Closes itself on success; on failure it stays open with the error.
-if [[ -z $pr && $(jq -r .action <<<"$result") == created && -f $path/package.json ]] && command -v install-deps.sh >/dev/null; then
-  "${split[@]}" "${below[@]}" --split=below --ratio 20 -- bash -c 'install-deps.sh || exec bash' >/dev/null
-fi
+local function block(command)
+  return rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = a.path, command = command } }
+end
+-- Quitting a program leaves a shell, rather than Rex's dead "exited" pane.
+local function pane(argv)
+  if argv == nil or #argv == 0 then return block() end
+  return block{ "bash", "-c", '"$@"; exec bash', "--", unpack(argv) }
+end
+
+local wt = { path = a.path, branch = a.branch, repo = a.repo, created = a.created, agent = pane(a.run), pane = pane }
+function wt.task(argv) return block{ "bash", "-c", '"$@" || exec bash', "--", unpack(argv) } end
+
+local layout = wt.agent
+if a.layout ~= "" then layout = assert(loadstring(a.layout, "layout"))()(wt) end
+
+-- The agent's place in the order Rex returns the panes in.
+local count, agent = 0, 1
+local function walk(node)
+  if node.split then
+    walk(node.split.before)
+    walk(node.split.after)
+  else
+    count = count + 1
+    if node == wt.agent then agent = count end
+  end
+end
+walk(layout)
+
+local session = assert(rex.call("session.create", {
+  label           = a.label,
+  initial_windows = { { window_label = a.tab, layout = layout } },
+}))
+print(session.session_id, session.initial_windows[1].block_ids[agent])
+LUA
+)
+read -r id focus <<<"$id"
+printf %s "$id" >"$record"
+rex focus -s "$id" "$focus" >/dev/null
 
 done_ "Opened: $label" "$id"

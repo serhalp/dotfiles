@@ -1,9 +1,10 @@
 -- remote-worktree: open a git worktree on a remote host as a session with an agent in it, and switch there. Nothing of
 -- this plugin is installed on the remote, which only needs wt (Worktrunk), jq and an agent. Needs Rex Server 1.1.
 --
---   require("remote-worktree").setup{ host = "devbox", projects = "/home/me/Projects" }
+--   require("remote-worktree").setup{ host = "devbox", projects = "/home/me/Projects", layout = "/path/to/layout.lua" }
 --   rex.bind("ctrl+b>n", "open_worktree")
 --
+-- layout, if set, is a Lua file on this Mac that lays out the panes: see rwt. Without it, there's only the agent.
 -- projects is the absolute path on the remote that holds the repos. host is an SSH host, only used when the focused pane
 -- isn't in there, such as in a session on this Mac.
 
@@ -11,10 +12,17 @@ local M = {}
 
 local rwt = debug.getinfo(1, "S").source:match("^@?(.*)/[^/]*$") .. "/rwt"
 
-local agents = { claude = true, opencode = true, codex = true, agy = true, shell = true }
+local agents = { claude = true, opencode = true, codex = true, pi = true, agy = true, shell = true }
 
 function M.setup(opts)
   assert(opts.projects:match("^/[%w._/-]+$"), "remote-worktree: projects must be an absolute path without spaces")
+
+  local function read(path)
+    local file = assert(io.open(path))
+    local text = file:read("*a")
+    file:close()
+    return text
+  end
 
   -- Runs rwt, if given arguments, then lists the repos. Only pass checked text: a shell reads it.
   local function remote(on_host, args)
@@ -23,18 +31,16 @@ function M.setup(opts)
     if args ~= nil then
       command = "RWT_PROJECTS=" .. opts.projects .. ' bash -c "$rwt" rwt --json ' .. args .. " && " .. command
     end
-    local file = assert(io.open(rwt))
-    local source = file:read("*a")
-    file:close()
+    local layout = opts.layout and read(opts.layout) or ""
 
     local r, err, output
     if on_host then
       -- Uses Rex's own connection, so there's no Touch ID prompt.
-      r, err = rex.exec.session({ "bash", "-c", command }, { env = { rwt = source }, timeout = 28 })
+      r, err = rex.exec.session({ "bash", "-c", command }, { env = { rwt = read(rwt), RWT_LAYOUT = layout }, timeout = 28 })
       output = r and r.output
     elseif opts.host ~= nil then
-      r, err = rex.exec({ "/usr/bin/ssh", "-o", "BatchMode=yes", opts.host, "rwt=$(cat) bash -lc '" .. command .. "'" },
-        { stdin = source, timeout = 28 })
+      r, err = rex.exec({ "/usr/bin/ssh", "-o", "BatchMode=yes", opts.host, "IFS= read -r -d '' RWT_LAYOUT; export RWT_LAYOUT; rwt=$(cat) bash -lc '" .. command .. "'" },
+        { stdin = layout .. "\0" .. read(rwt), timeout = 28 })
       output = r and (r.code == 0 and r.stdout or r.stderr)
     else
       error("go to a pane in " .. opts.projects .. " first", 0)
@@ -110,7 +116,7 @@ function M.setup(opts)
         else
           local branch = rex.ui.input{
             title       = "Open worktree in " .. repo,
-            placeholder = "branch [claude|opencode|codex|agy|shell], or nothing for the default branch",
+            placeholder = "branch [claude|opencode|codex|pi|agy|shell], or nothing for the default branch",
             confirm     = "Open",
           }
           if branch == nil then return end

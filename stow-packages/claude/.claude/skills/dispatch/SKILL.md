@@ -13,7 +13,7 @@ or which repo it's for, ask.
    conversation, so include everything it needs, quoting any decisions made here. Use paths relative to the repo. If the
    user names a skill, tell the agent to use it instead of spelling out steps. Say not to commit or push, unless the user
    asked for that.
-2. Start them, always naming the repo (its folder in `~/Projects` on the VM). Add `claude`, `opencode`, `codex` or `agy`
+2. Start them, always naming the repo (its folder in `~/Projects` on the VM). Add `claude`, `opencode`, `codex`, `pi` or `agy`
    at the end only if the user asked for one.
 
    ```bash

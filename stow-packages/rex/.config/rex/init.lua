@@ -27,9 +27,12 @@ rex.bind("ctrl+b>shift+l", "pane.resize", { amount = 5, direction = "right" })
 rex.bind("repeat/shift+l", "pane.resize", { amount = 5, direction = "right" })
 
 -- Plugins, in folders beside this file. Actions run on the Mac, whatever session is showing.
-local devbox = { host = "devbox", projects = "/home/exedev/Projects" }
-require("remote-worktree").setup(devbox)
-require("remote-pr").setup(devbox)
+require("remote-worktree").setup{
+  host     = "devbox",
+  projects = "/home/exedev/Projects",
+  layout   = os.getenv("HOME") .. "/.config/rwt/layout.lua",
+}
+require("remote-pr").setup{ host = "devbox", projects = "/home/exedev/Projects" }
 require("last-session")
 rex.bind("ctrl+b>n", "open_worktree")
 rex.bind("ctrl+b>p", "push_pr")
