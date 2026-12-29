@@ -178,6 +178,9 @@ Three small Rex plugins do this. Each has its own README and can be used without
 | Go back to the last session | `ctrl+b tab` |
 | Delete a worktree, keep the branch | `wt remove my-branch` |
 
+In the sidebar, each task's tab shows its PR, CI and diff size, updated every minute: `🟢 #412 · +120 −34`. That's 🟢 passing,
+🔴 failing, 🟡 running, 🟣 merged, or ⚪ no PR or no checks. Rename a tab and it's left alone.
+
 The panes in a new session come from [`layout.lua`](stow-packages/rwt/.config/rwt/layout.lua).
 
 Keep Rex's **Remote Control off** (Settings > General). With it on, anything on the VM can send keys to the Mac app, local

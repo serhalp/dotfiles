@@ -1,0 +1,9 @@
+[Unit]
+Description=Update Rex tab names every minute
+
+[Timer]
+OnStartupSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target

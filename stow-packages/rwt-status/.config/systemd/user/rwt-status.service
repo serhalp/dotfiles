@@ -1,0 +1,9 @@
+[Unit]
+Description=Show PR, CI and diff details in Rex tab names
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -lc rwt-status
+TimeoutStartSec=50
+Nice=10
+MemoryMax=300M
