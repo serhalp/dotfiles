@@ -103,7 +103,33 @@ A few things aren't covered by stow, mise, or Homebrew:
 
 ## Linux dev VM
 
-An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex on the Mac.
+Agents work on an [exe.dev](https://exe.dev) VM, each in its own git worktree, and keep going when the Mac is asleep. Rex on
+the Mac is the window into it. The Mac also keeps the GitHub login and does the pushing, so agents don't need one.
+
+```mermaid
+flowchart LR
+  subgraph Mac
+    rex["Rex"]
+    login["GitHub login"]
+  end
+  subgraph VM
+    a["Worktree + agent"]
+    b["Worktree + agent"]
+  end
+  rex -- "ctrl+b n: start or reopen a task" --> VM
+  VM -- "ctrl+b p: fetch and review a branch" --> login
+  login -- "push, open PR" --> GitHub
+```
+
+Three small Rex plugins do this. Each has its own README and can be used without the rest of these dotfiles:
+
+| Plugin | Key | What it does |
+| --- | --- | --- |
+| [remote-worktree](stow-packages/rex/.config/rex/remote-worktree) | `ctrl+b n` | Opens a branch on the VM in its own worktree, with an agent |
+| [remote-pr](stow-packages/rex/.config/rex/remote-pr) | `ctrl+b p` | Pushes a VM branch from the Mac and opens its PR |
+| [last-session](stow-packages/rex/.config/rex/last-session) | `ctrl+b tab` | Jumps back to the previous session |
+
+### Setup
 
 1.  **Create it and set it up.** The script is safe to re-run.
 
@@ -117,8 +143,8 @@ An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex 
 2.  **Add the signing key it prints** to [GitHub](https://github.com/settings/ssh/new) as a _Signing Key_. It can't push or
     log in, but it has no passphrase, so anything on the VM can sign with it.
 
-3.  **Connect Rex:** `shift+cmd+p`, _Add Remote Host…_, `ssh://my-vm.exe.xyz`. For `ctrl+b n` and `ctrl+b p`, also add a `devbox` host to
-    `~/.ssh/config.local`:
+3.  **Connect Rex:** set Settings > Server > _Server Version_ to _Preview_, then `shift+cmd+p`, _Add Remote Host…_,
+    `ssh://my-vm.exe.xyz`. The plugins also need a `devbox` host in `~/.ssh/config.local`:
 
     ```
     Host devbox
@@ -126,9 +152,10 @@ An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex 
     ```
 
 4.  **Log in to the agents** on the VM: `claude`, `codex login --device-auth`, `opencode auth login`,
-    `agy login --no-browser`.
+    `agy login --no-browser`. `pi` asks on first launch.
 
-5.  **Allow pushes, per repo.** Link GitHub at [exe.dev](https://exe.dev/integrations), then:
+5.  **Optional: allow pushes from the VM, per repo.** `ctrl+b p` doesn't need this. Link GitHub at
+    [exe.dev](https://exe.dev/integrations), then:
 
     ```bash
     ssh exe.dev integrations add github --name my-repo --repository me/my-repo --step-up-require-passkey --attach vm:my-vm
@@ -137,12 +164,12 @@ An [exe.dev](https://exe.dev) VM that holds worktrees and agents, used from Rex 
     `git push` and `pr` then fail with a link to approve access with a passkey for a while. Until it expires, anything on the
     VM can push to that repo.
 
-Then, in a repo on the VM:
+### Daily use
 
 | Do | How |
 | --- | --- |
 | Start or reopen a task in any repo, and switch to it | `ctrl+b n`, pick the repo, then `my-branch [agent]` |
-| The same from a shell, without switching | `rwt [my-repo] my-branch [claude\|opencode\|codex\|agy\|shell]` |
+| The same from a shell, without switching | `rwt [my-repo] my-branch [claude\|opencode\|codex\|pi\|agy\|shell]` |
 | Have Claude start tasks in their own worktrees | `/dispatch fix the flaky test, and separately ...` |
 | Check out a PR | `rwt pr:123` (a shell, without installing dependencies: read it first) |
 | Push the current pane's branch from the Mac, and create or open its PR | `ctrl+b p` |
@@ -151,7 +178,9 @@ Then, in a repo on the VM:
 | Go back to the last session | `ctrl+b tab` |
 | Delete a worktree, keep the branch | `wt remove my-branch` |
 
+The panes in a new session come from [`layout.lua`](stow-packages/rwt/.config/rwt/layout.lua).
+
 Keep Rex's **Remote Control off** (Settings > General). With it on, anything on the VM can send keys to the Mac app, local
-terminals included. That's why `rwt` exists instead of using the rex-worktrunk plugin.
+terminals included. That's why this doesn't use the rex-worktrunk plugin, which needs it for remote hosts.
 
 To tear it down, push anything worth keeping, then `ssh exe.dev rm my-vm` and delete its signing key from GitHub.
