@@ -11,6 +11,27 @@ rex.bind("ctrl+b>l", "pane.focus", { direction = "right" })
 -- Programs that use ctrl+b themselves (nvim, nested tmux) still get it.
 rex.bind("ctrl+b>ctrl+b", "pane.send_key", { key = "ctrl+b" })
 
+-- ctrl+b tab: toggle between the last two sessions, like tmux's last-window. client.navigate.back counts every pane
+-- and keeps going back. Each host has its own history, so others are only asked when the current one has none.
+rex.action{
+  name  = "last_session",
+  title = "Last Session",
+  run   = function(ctx)
+    -- rex.call goes to the host of the session showing.
+    local calls = { rex.call }
+    for _, label in ipairs(rex.servers()) do calls[#calls + 1] = rex.server(label).call end
+    for _, call in ipairs(calls) do
+      -- Renamed to server.focus_history.reverse in 1.0.2, but the VM may have an older Rex.
+      local last = call("focus_history.reverse", { not_session_id = ctx.session_id })
+      if last and last.reversed and last.session_id then
+        rex.exec{ "/usr/bin/open", "rex://session/" .. last.session_id }
+        return
+      end
+    end
+  end,
+}
+rex.bind("ctrl+b>tab", "last_session")
+
 -- Rex has no `bind -r`: ctrl+b r enters a resize mode, enter or esc leaves it.
 rex.mode("repeat", { exclusive = true })
 rex.bind("ctrl+b>r", "client.mode.enter", { name = "repeat" })
