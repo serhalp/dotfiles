@@ -35,24 +35,27 @@ local function devbox(command)
   return r.stdout
 end
 
--- The repos on the dev VM. Asking it takes half a second, so this returns last time's list and refreshes it for next time.
+-- The repos on the dev VM, as of the last time a worktree was opened. Each connection can ask for Touch ID, so the list
+-- is only refreshed along with rwt (or here, the first time). A worktree's .git is a file, so ls skips those.
+local repos_cache = os.getenv("HOME") .. "/.cache/rex-devbox-repos"
+local list_repos = "cd ~/Projects && ls -d */.git/"
+
+local function save_repos(output)
+  local file = io.open(repos_cache, "w")
+  if file == nil then return end
+  for repo in output:gmatch("([^/\n]+)/%.git/") do file:write(repo, "\n") end
+  file:close()
+end
+
 local function devbox_repos()
-  local cache = os.getenv("HOME") .. "/.cache/rex-devbox-repos"
-  -- A worktree's .git is a file, so ls lists only main checkouts.
-  local refresh = { "/bin/sh", "-c", [[
-    mkdir -p "${1%/*}" && ssh -o BatchMode=yes devbox "cd ~/Projects && ls -d */.git/" >"$1.$$" && mv "$1.$$" "$1" || { rm -f "$1.$$"; exit 1; }
-  ]], "sh", cache }
-  local file = io.open(cache)
-  if file then
-    rex.exec.start(refresh, { detach = true, stdout = false, stderr = false })
-  else
-    local r, err = rex.exec(refresh, { timeout = 20 })
-    if err ~= nil then error(err, 0) end
-    if r.code ~= 0 then error("couldn't list the repos on devbox: " .. r.stderr, 0) end
-    file = assert(io.open(cache))
+  local file = io.open(repos_cache)
+  if file == nil then
+    rex.exec{ "/bin/mkdir", "-p", (repos_cache:match("^(.*)/")) }
+    save_repos(devbox(list_repos))
+    file = assert(io.open(repos_cache))
   end
   local repos = {}
-  for line in file:lines() do repos[#repos + 1] = line:match("^(.-)/%.git/$") end
+  for line in file:lines() do repos[#repos + 1] = line end
   file:close()
   return repos
 end
@@ -115,7 +118,9 @@ rex.action{
       table.insert(words, 1, current)
     end
 
-    local id = devbox("rwt --json " .. table.concat(words, " ")):match('"session_id":"([^"]+)"')
+    local output = devbox("rwt --json " .. table.concat(words, " ") .. " && " .. list_repos)
+    save_repos(output)
+    local id = output:match('"session_id":"([^"]+)"')
     if id == nil then error("rwt didn't return a session", 0) end
     if ctx.origin == "api" then return { session_id = id } end
     -- session.select only looks on this Mac's server; a link finds the session on any host.
