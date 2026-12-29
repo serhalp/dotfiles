@@ -91,6 +91,17 @@ echo "Fix the flaky login test" | rwt -P - my-repo fix-login
 
 It reads its layout from `~/.config/rwt/layout.lua` on the remote.
 
+## Optional extras
+
+- **Have agents name their sessions** after the task, and teach them to use Rex: run `rex skill setup --session-naming` on
+  the remote.
+- **Have Claude start tasks for you:** copy the [`dispatch` skill](../../../../claude/.claude/skills/dispatch/SKILL.md) to
+  `~/.claude/skills/dispatch` on the remote, and put `rwt` on its `PATH`. Then try
+  `/dispatch fix the flaky test, and separately update the docs`. It expects your repos in `~/Projects`. To use it from
+  your Mac too, copy it there and name the remote `devbox` in your SSH config.
+- **Change the default agent for `rwt` and `/dispatch`:** set `RWT_AGENT=pi` in the remote's shell profile. The `agent`
+  setting only covers the shortcut.
+
 ## Limits
 
 Rex stops a shortcut after 30 seconds, so a worktree that takes longer to create will fail. Run `rwt` on the remote for
