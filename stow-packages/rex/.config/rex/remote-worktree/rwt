@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# rwt: open a Worktrunk worktree as a Rex session on this machine, starting an agent in it.
+# Rex's remote-worktree plugin sends this over and runs it, so remotes only need wt, jq and rex. It also works as a command.
+# Used instead of the rex-worktrunk plugin, which needs Rex's Remote Control: that setting lets
+# anything on this VM send keys to the Mac app, local terminals included.
+set -euo pipefail
+
+usage() { echo "usage: rwt [--json] [-P <prompt file | ->] [repo] <branch | pr:N | ^> [claude|opencode|codex|agy|shell]" >&2; exit 2; }
+
+for tool in wt jq rex; do
+  command -v $tool >/dev/null || { echo "rwt: $tool isn't installed on $(hostname)" >&2; exit 1; }
+done
+
+json='' prompt=''
+while [[ ${1:-} == -* ]]; do
+  case $1 in
+    --json) json=1 ;;
+    -P)
+      prompt=$(cat -- "${2:?}") # - is stdin
+      [[ $prompt == *[![:space:]]* ]] || { echo "rwt: the prompt is empty" >&2; exit 1; }
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
+[[ $# -ge 1 && $# -le 3 && $1 != -* ]] || usage
+
+# `rwt a b` is a repo and a branch, unless b is an agent.
+if [[ $# -eq 3 || ($# -eq 2 && ! $2 =~ ^(claude|opencode|codex|agy|shell)$) ]]; then
+  projects=${RWT_PROJECTS:-$HOME/Projects}
+  [[ $1 != */* && -e $projects/$1/.git ]] || { echo "rwt: no repo at $projects/$1; clone it there first" >&2; exit 1; }
+  cd "$projects/$1"
+  shift
+fi
+
+done_() { # message, session id
+  if [[ -n $json ]]; then jq -cn --arg id "$2" '{session_id: $id}'; else echo "$1 (cmd+k to switch)"; fi
+}
+
+name=$1 agent=${2:-${RWT_AGENT:-claude}} pr=
+if [[ $name =~ ^pr:([0-9]+)$ ]]; then
+  # A PR can be a stranger's code: no agent unless asked for, and no install scripts (below).
+  pr=${BASH_REMATCH[1]} name=pr-$pr agent=${2:-shell}
+fi
+# Worktrunk's shorthand for the default branch.
+if [[ $name == ^ ]]; then
+  name=$(git symbolic-ref --short refs/remotes/origin/HEAD)
+  name=${name#origin/}
+fi
+case $agent in
+  claude | codex) run=("$agent" ${prompt:+"$prompt"}) ;;
+  opencode) run=(opencode ${prompt:+--prompt "$prompt"}) ;;
+  agy) run=(agy ${prompt:+--prompt-interactive "$prompt"}) ;;
+  shell) [[ -z $prompt ]] || { echo "rwt: a prompt needs an agent" >&2; exit 1; } ;;
+  *) usage ;;
+esac
+
+git fetch --quiet --prune origin || echo "rwt: fetch failed; using the refs already here" >&2
+
+# `wt switch pr:N` needs a GitHub login, which this VM doesn't have. Public PR refs don't.
+if [[ -n $pr ]] && ! git show-ref --quiet "refs/heads/$name"; then
+  git fetch --quiet origin "refs/pull/$pr/head:refs/heads/$name"
+fi
+
+args=(switch "$name" --no-cd --format=json)
+if ! git show-ref --quiet "refs/heads/$name" "refs/remotes/origin/$name"; then
+  args+=(--create --base "$(git symbolic-ref --short refs/remotes/origin/HEAD)")
+fi
+result=$(wt "${args[@]}")
+path=$(jq -er .path <<<"$result")
+branch=$(jq -r '.branch // empty' <<<"$result")
+
+# Rex doesn't list a session's directory, so remember which session belongs to which worktree.
+state=${XDG_STATE_HOME:-$HOME/.local/state}/rwt
+mkdir -p "$state"
+record=$state/$(printf %s "$path" | sha256sum | cut -d' ' -f1)
+if [[ -f $record ]]; then
+  id=$(<"$record")
+  if label=$(rex session ls --json | jq -er --arg id "$id" '.sessions[] | select(.session_id == $id) | .label'); then
+    [[ -z $prompt ]] || { echo "rwt: $label is already open ($id), so the prompt wasn't sent" >&2; exit 1; }
+    done_ "Already open: $label" "$id"
+    exit 0
+  fi
+fi
+
+repo=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
+label="$repo · ${branch:-$name}"
+# Quitting the agent or nvim leaves a shell, rather than Rex's dead "exited" pane.
+then_shell=(bash -c '"$@"; exec bash' --)
+cmd=()
+[[ $agent == shell ]] || cmd=(-- "${then_shell[@]}" "${run[@]}")
+id=$(rex session new "$label" --cwd "$path" --window "$agent" --json "${cmd[@]}" | jq -er .session_id)
+printf %s "$id" >"$record"
+
+# Same panes as workmux: the agent, nvim to its right, and the install below nvim.
+split=(rex split --session "$id" --focus=false --cwd "$path" --json)
+below=()
+if [[ -z $pr && $agent != shell ]]; then
+  nvim=$("${split[@]}" --split=right -- "${then_shell[@]}" nvim | jq -er '.block_id // .block_ids[0]')
+  below=(--block "$nvim")
+fi
+# Closes itself on success; on failure it stays open with the error.
+if [[ -z $pr && $(jq -r .action <<<"$result") == created && -f $path/package.json ]] && command -v install-deps.sh >/dev/null; then
+  "${split[@]}" "${below[@]}" --split=below --ratio 20 -- bash -c 'install-deps.sh || exec bash' >/dev/null
+fi
+
+done_ "Opened: $label" "$id"

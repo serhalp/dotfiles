@@ -1,31 +1,52 @@
--- remote-worktree: open a git worktree on a remote host as a session with an agent in it, and switch there. The work is
--- done by rwt, which must be on the remote's login PATH.
+-- remote-worktree: open a git worktree on a remote host as a session with an agent in it, and switch there. Nothing of
+-- this plugin is installed on the remote, which only needs wt (Worktrunk), jq and an agent. Needs Rex Server 1.1.
 --
 --   require("remote-worktree").setup{ host = "devbox", projects = "/home/me/Projects" }
 --   rex.bind("ctrl+b>n", "open_worktree")
 --
--- host is an SSH host, and projects the absolute path on it that holds the repos.
+-- projects is the absolute path on the remote that holds the repos. host is an SSH host, only used when the focused pane
+-- isn't in there, such as in a session on this Mac.
 
 local M = {}
+
+local rwt = debug.getinfo(1, "S").source:match("^@?(.*)/[^/]*$") .. "/rwt"
 
 local agents = { claude = true, opencode = true, codex = true, agy = true, shell = true }
 
 function M.setup(opts)
   assert(opts.projects:match("^/[%w._/-]+$"), "remote-worktree: projects must be an absolute path without spaces")
 
-  -- Runs a command on the remote. Only pass it checked text: a shell there reads it.
-  local function remote(command)
-    local r, err = rex.exec(
-      { "/usr/bin/ssh", "-o", "BatchMode=yes", opts.host, "bash -lc '" .. command .. "'" }, { timeout = 60 })
+  -- Runs rwt, if given arguments, then lists the repos. Only pass checked text: a shell reads it.
+  local function remote(on_host, args)
+    -- A worktree's .git is a file, so ls skips those. It may see a terminal, where it prints columns without -1.
+    local command = "cd " .. opts.projects .. " && ls -1d */.git/"
+    if args ~= nil then
+      command = "RWT_PROJECTS=" .. opts.projects .. ' bash -c "$rwt" rwt --json ' .. args .. " && " .. command
+    end
+    local file = assert(io.open(rwt))
+    local source = file:read("*a")
+    file:close()
+
+    local r, err, output
+    if on_host then
+      -- Uses Rex's own connection, so there's no Touch ID prompt.
+      r, err = rex.exec.session({ "bash", "-c", command }, { env = { rwt = source }, timeout = 28 })
+      output = r and r.output
+    elseif opts.host ~= nil then
+      r, err = rex.exec({ "/usr/bin/ssh", "-o", "BatchMode=yes", opts.host, "rwt=$(cat) bash -lc '" .. command .. "'" },
+        { stdin = source, timeout = 28 })
+      output = r and (r.code == 0 and r.stdout or r.stderr)
+    else
+      error("go to a pane in " .. opts.projects .. " first", 0)
+    end
     if err ~= nil then error(err, 0) end
-    if r.code ~= 0 then error(r.stderr ~= "" and r.stderr or "failed on " .. opts.host .. ": " .. command, 0) end
-    return r.stdout
+    if r.timed_out then error("timed out", 0) end
+    if r.code ~= 0 then error(output ~= "" and output or "failed", 0) end
+    return output
   end
 
-  -- The repos on the remote, as of the last time a worktree was opened. Each connection can ask for Touch ID, so the list
-  -- is only refreshed along with rwt (or here, the first time). A worktree's .git is a file, so ls skips those.
+  -- The repos on the remote, as of the last time a worktree was opened, so the picker opens at once.
   local repos_cache = os.getenv("HOME") .. "/.cache/rex-remote-worktree/repos"
-  local list_repos = "cd " .. opts.projects .. " && ls -d */.git/"
 
   local function save_repos(output)
     local file = io.open(repos_cache, "w")
@@ -34,11 +55,11 @@ function M.setup(opts)
     file:close()
   end
 
-  local function remote_repos()
+  local function remote_repos(on_host)
     local file = io.open(repos_cache)
     if file == nil then
       rex.exec{ "/bin/mkdir", "-p", (repos_cache:match("^(.*)/")) }
-      save_repos(remote(list_repos))
+      save_repos(remote(on_host))
       file = assert(io.open(repos_cache))
     end
     local repos = {}
@@ -47,16 +68,11 @@ function M.setup(opts)
     return repos
   end
 
-  -- The repo the focused pane is in, going by its folder: repo or repo__worktrees/branch.
-  local function current_repo(ctx, repos)
+  -- The focused pane's folder below projects, or nil when it isn't in there.
+  local function folder(ctx)
     local p = ctx.block_id and rex.block.call("com.superlogical.terminal", "process", { block_id = ctx.block_id })
-    local dir = p and p.foreground and p.foreground.cwd or ""
-    local root = opts.projects .. "/"
-    if dir:sub(1, #root) ~= root then return end
-    local name = dir:sub(#root + 1):match("^[^/]*"):gsub("__worktrees$", "")
-    for _, repo in ipairs(repos) do
-      if repo == name then return repo end
-    end
+    local dir, root = p and p.foreground and p.foreground.cwd or "", opts.projects .. "/"
+    if (dir .. "/"):sub(1, #root) == root then return dir:sub(#root + 1) end
   end
 
   rex.action{
@@ -64,8 +80,17 @@ function M.setup(opts)
     title = "Open Remote Worktree…",
     args  = { target = "string?" },
     run   = function(ctx, args)
-      local repos = remote_repos()
-      local current = current_repo(ctx, repos)
+      -- Not at load, where an error would take the rest of the config down with it.
+      if rex.exec.session == nil then
+        error("remote-worktree needs Rex Server 1.1 or later on this Mac: see Settings > Server > Server Version", 0)
+      end
+      local dir = folder(ctx)
+      local repos, current = remote_repos(dir ~= nil), nil
+      -- repo or repo__worktrees/branch
+      local name = (dir or ""):match("^[^/]*"):gsub("__worktrees$", "")
+      for _, repo in ipairs(repos) do
+        if repo == name then current = repo end
+      end
       local target = args.target
       if target == nil then
         local items = {}
@@ -104,7 +129,7 @@ function M.setup(opts)
         table.insert(words, 1, current)
       end
 
-      local output = remote("rwt --json " .. table.concat(words, " ") .. " && " .. list_repos)
+      local output = remote(dir ~= nil, table.concat(words, " "))
       save_repos(output)
       local id = output:match('"session_id":"([^"]+)"')
       if id == nil then error("rwt didn't return a session", 0) end

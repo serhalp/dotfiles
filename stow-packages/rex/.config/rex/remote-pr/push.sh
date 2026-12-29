@@ -11,6 +11,10 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" GIT_TERMINAL_PROMPT=0
 unset GH_HOST GH_REPO
 die() { echo "remote-pr: $*" >&2; exit 1; }
 
+for tool in git gh; do
+  command -v $tool >/dev/null || die "$tool isn't installed on this Mac"
+done
+
 repo_ok() { [[ $1 =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ && ${1#*/} != . && ${1#*/} != .. ]]; }
 branch_ok() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._/@+-]*$ ]] && git check-ref-format "refs/heads/$1"; }
 use_repo() {
