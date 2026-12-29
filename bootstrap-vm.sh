@@ -2,7 +2,7 @@
 # Set up an Ubuntu VM as a Rex host. Runs on the VM and is safe to re-run; see README.md.
 set -euo pipefail
 dotfiles=$(cd "$(dirname "$0")" && pwd)
-packages=(ag bash claude git nvim opencode rwt rwt-status worktrunk)
+packages=(ag bash claude git nvim opencode rwt worktrunk)
 
 command -v rex >/dev/null || curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
 rex server install
@@ -21,15 +21,11 @@ for f in .profile .gitconfig .claude/CLAUDE.md .claude/settings.json .config/ope
   if [[ -e ~/$f && $(readlink -f ~/"$f") != "$dotfiles"/* ]]; then mv ~/"$f" ~/"$f.orig"; fi
 done
 # Real directories, so stow links files into them and apps don't write into the repo.
-mkdir -p ~/.local/bin ~/.claude/skills ~/.config/{nvim,opencode,worktrunk,systemd/user}
+mkdir -p ~/.local/bin ~/.claude/skills ~/.config/{nvim,opencode,worktrunk}
 stow -d "$dotfiles/stow-packages" -t ~ -R "${packages[@]}"
 
 # Teach the agents to use Rex.
 rex skill setup --session-naming
-
-# Keep Rex's tab names up to date with each worktree's PR, CI and diff.
-systemctl --user daemon-reload
-systemctl --user enable --now rwt-status.timer
 
 signing_key=~/.ssh/git_signing
 if [[ ! -f $signing_key ]]; then

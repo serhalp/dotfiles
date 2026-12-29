@@ -34,6 +34,7 @@ require("remote-worktree").setup{
 }
 require("remote-pr").setup{ host = "devbox", projects = "/home/exedev/Projects" }
 require("last-session")
+require("worktree-status")
 rex.bind("ctrl+b>n", "open_worktree")
 rex.bind("ctrl+b>p", "push_pr")
 rex.bind("ctrl+b>tab", "last_session")

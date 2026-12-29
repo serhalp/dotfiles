@@ -121,13 +121,14 @@ flowchart LR
   login -- "push, open PR" --> GitHub
 ```
 
-Three small Rex plugins do this. Each has its own README and can be used without the rest of these dotfiles:
+Four small Rex plugins do this. Each has its own README and can be used without the rest of these dotfiles:
 
 | Plugin | Key | What it does |
 | --- | --- | --- |
 | [remote-worktree](stow-packages/rex/.config/rex/remote-worktree) | `ctrl+b n` | Opens a branch on the VM in its own worktree, with an agent |
 | [remote-pr](stow-packages/rex/.config/rex/remote-pr) | `ctrl+b p` | Pushes a VM branch from the Mac and opens its PR |
 | [last-session](stow-packages/rex/.config/rex/last-session) | `ctrl+b tab` | Jumps back to the previous session |
+| [worktree-status](stow-packages/rex/.config/rex/worktree-status) | | Shows each task's PR, CI and diff size in the sidebar: `🟢 #412 · +120 −34` |
 
 ### Setup
 
@@ -177,9 +178,6 @@ Three small Rex plugins do this. Each has its own README and can be used without
 | Switch task | `cmd+k` |
 | Go back to the last session | `ctrl+b tab` |
 | Delete a worktree, keep the branch | `wt remove my-branch` |
-
-In the sidebar, each task's tab shows its PR, CI and diff size, updated every minute: `🟢 #412 · +120 −34`. That's 🟢 passing,
-🔴 failing, 🟡 running, 🟣 merged, or ⚪ no PR or no checks. Rename a tab and it's left alone.
 
 The panes in a new session come from [`layout.lua`](stow-packages/rwt/.config/rwt/layout.lua).
 
