@@ -63,6 +63,9 @@ git fetch --quiet --prune origin || echo "rwt: fetch failed; using the refs alre
 # `wt switch pr:N` needs a GitHub login, which the remote may not have. Public PR refs don't.
 if [[ -n $pr ]] && ! git show-ref --quiet "refs/heads/$name"; then
   git fetch --quiet origin "refs/pull/$pr/head:refs/heads/$name"
+  # As wt and gh do: git pull gets the PR's new commits, and remote-pr knows where to push.
+  git config "branch.$name.remote" origin
+  git config "branch.$name.merge" "refs/pull/$pr/head"
 fi
 
 args=(switch "$name" --no-cd --format=json)

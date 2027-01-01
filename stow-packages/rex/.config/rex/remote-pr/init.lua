@@ -46,18 +46,24 @@ function M.setup(opts)
       if workflows then notes[#notes + 1] = "CHANGES .github" end
       if info.dirty ~= "0" then notes[#notes + 1] = info.dirty .. " uncommitted file(s) left out" end
       local count = #commits .. (#commits == 1 and " commit" or " commits")
+      -- On a checkout of someone's PR, the commits go to their branch.
+      local where = info.pr and "PR #" .. info.pr or info.repo
+      local branch = info.pr and info.to .. ":" .. info.tobranch or info.branch
       local items = { {
         id       = "push",
-        title    = info.state == "same" and "Already pushed: open the PR" or "Push " .. count .. " to " .. info.repo,
-        subtitle = info.branch .. (#notes > 0 and " · " .. table.concat(notes, " · ") or ""),
+        title    = info.state == "same" and "Already pushed: open the PR" or "Push " .. count .. " to " .. where,
+        subtitle = branch .. (#notes > 0 and " · " .. table.concat(notes, " · ") or ""),
         icon     = "branch",
       } }
       if info.old ~= nil then
-        items[1].title = "Force-push " .. count .. " to " .. info.repo
+        items[1].title = "Force-push " .. count .. " to " .. where
         table.insert(notes, 1, #lost == 0 and "rebased, drops nothing" or "drops " .. #lost .. " from GitHub")
-        items[1].subtitle = info.branch .. " · " .. table.concat(notes, " · ")
+        items[1].subtitle = branch .. " · " .. table.concat(notes, " · ")
         -- Return alone shouldn't rewrite history.
         table.insert(items, 1, { id = "cancel", title = "Cancel", subtitle = "The branch on GitHub has different history" })
+      end
+      if info.state == "new" then
+        items[2] = { id = "base", title = "Push, and choose the PR's base branch…", icon = "branch" }
       end
       for _, list in ipairs{ lost, commits, files } do
         for _, item in ipairs(list) do
@@ -65,14 +71,28 @@ function M.setup(opts)
         end
       end
       local answer = rex.ui.pick{
-        title       = info.repo .. " · " .. info.branch,
+        title       = info.repo .. " · " .. (info.pr and "PR #" .. info.pr or info.branch),
         placeholder = info.old and "Pick Force-push to replace the branch on GitHub. Anything else cancels."
           or "Return pushes. Esc, or picking a commit or file, cancels.",
         items       = items,
       }
-      if answer ~= "push" then return end
+      local base
+      if answer == "base" then
+        base = rex.ui.input{ title = "Base branch", placeholder = "The branch to merge into", confirm = "Push" }
+        base = base and base:match("^%s*(%S+)%s*$")
+        if base == nil then return end
+        push("base", info.repo, base)
+      elseif answer ~= "push" then
+        return
+      end
 
-      local url = push("push", info.repo, info.branch, info.sha, info.old):match("https://github%.com/%S+")
+      local output
+      if info.pr ~= nil then
+        output = push("push-pr", info.repo, info.pr, info.to, info.tobranch, info.sha, info.old)
+      else
+        output = push("push", info.repo, info.branch, info.sha, info.old)
+      end
+      local url = output:match("https://github%.com/%S+")
       if url ~= nil then
         rex.exec{ "/usr/bin/open", url }
         return
@@ -84,7 +104,7 @@ function M.setup(opts)
         os.getenv("HOME") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current"
           .. "/Rex Server.app/Contents/MacOS/rex",
         "session", "new", "PR · " .. info.branch:sub(1, 100), "--json",
-        "--", script, "create", info.repo, info.branch, ctx.session_id,
+        "--", script, "create", info.repo, info.branch, ctx.session_id, base,
       }
       if err ~= nil then error(err, 0) end
       local session = r.stdout:match('"session_id":%s*"([^"]+)"')

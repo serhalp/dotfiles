@@ -40,16 +40,19 @@ Commit on the remote, then press the key in any pane inside the repo. You'll see
 Return pushes them, Esc cancels.
 
 - **No PR yet:** `gh` asks for the title and description in a new session on your Mac, then takes you back. The PR is a draft.
+- **Another base branch:** pick _Push, and choose the PR's base branch_ for a PR that shouldn't go to the default one.
 - **PR already open:** it opens in your browser.
 - **Rebased branch:** you're offered a force-push, with a list of any commits it would drop from GitHub. _Cancel_ is
   selected first, and the push is refused if someone else has pushed since.
+- **Someone else's PR:** your commits go to the contributor's branch, even on a fork, if they allow edits from maintainers.
+  Check it out with `pr:123` in [remote-worktree](../remote-worktree), `wt switch pr:123` or `gh pr checkout 123`.
 
 ## Safety
 
 - Nothing is pushed until you confirm, and only the exact commit you were shown.
 - Changes to `.github` are flagged, because workflows can run with your repo's secrets.
 - Uncommitted files are left out, and you're told how many there are.
-- It won't push to the default branch, `main` or `master`.
+- It won't push to your repo's default branch, `main` or `master`.
 - Your Mac never checks out or runs the remote's code, git hooks included.
 
 It can't tell you whether the code is any good. The list shows commit titles and file names, so read the diff first.
