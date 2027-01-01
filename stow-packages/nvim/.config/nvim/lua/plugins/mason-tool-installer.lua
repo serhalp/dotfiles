@@ -28,7 +28,8 @@ return {
         "python-lsp-server",
         -- TODO(serhalp) Use this instead of `marksman`?
         -- "remark-language-server",
-        "ruby-lsp",
+        -- Installed with gem, so it fails on every start without Ruby.
+        { "ruby-lsp", condition = function() return vim.fn.executable "gem" == 1 end },
         "shellcheck",
         "stylua",
         "svelte-language-server",

@@ -12,6 +12,7 @@ return {
         "cpp",
         "css",
         "csv",
+        "diff", -- also colors the diff in commit messages
         "dockerfile",
         "editorconfig",
         "elixir",
